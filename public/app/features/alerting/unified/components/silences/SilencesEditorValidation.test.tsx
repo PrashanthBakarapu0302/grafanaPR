@@ -1,6 +1,6 @@
 import { HttpResponse, http } from 'msw';
 import { selectOptionInTest } from 'test/helpers/selectOptionInTest';
-import { render, screen, userEvent, waitFor } from 'test/test-utils';
+import { render, screen, type userEvent, waitFor } from 'test/test-utils';
 
 import { contextSrv } from 'app/core/services/context_srv';
 import { type SilenceCreatePayload } from 'app/plugins/datasource/alertmanager/types';

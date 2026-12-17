@@ -2488,6 +2488,7 @@
       "message": {
         "required": "Required."
       },
+      "message-duplicate": "Duplicate matcher",
       "placeholder-label": "label",
       "placeholder-value": "value",
       "remove": "Remove",
@@ -3816,6 +3817,9 @@
       "duration": "Duration",
       "schedule": "Schedule"
     },
+    "silence-duration-presets": {
+      "aria-label": "Silence duration presets"
+    },
     "silence-grafana-rule-drawer": {
       "subtitle": "Configure silences to stop notifications from a particular alert rule.",
       "title-silence-alert-rule": "Silence alert rule"
@@ -3823,6 +3827,14 @@
     "silence-period": {
       "label-silence-start-and-end": "Silence start and end",
       "placeholder-select-time-range": "Select time range"
+    },
+    "silence-validation": {
+      "comment-too-long": "Comment must be at most 1024 characters",
+      "comment-too-short": "Comment must be at least 3 characters",
+      "duration-invalid": "Invalid duration. Valid example: 1d 4h (Available units: y, M, w, d, h, m, s)",
+      "duration-too-long": "Duration must be at most 1 year",
+      "duration-too-short": "Duration must be at least 1 minute",
+      "regex-invalid": "Invalid regular expression"
     },
     "silence-view": {
       "affected-alerts": "Affected alerts",
@@ -3874,6 +3886,7 @@
       "label-comment": "Comment",
       "label-created-by": "Created By",
       "label-duration": "Duration",
+      "long-silence-warning": "This silence will last more than 30 days",
       "message": {
         "required": "Required."
       },
