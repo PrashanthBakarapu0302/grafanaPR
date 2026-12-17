@@ -6,6 +6,7 @@ import (
 	"sort"
 	"strings"
 	"time"
+	"unicode/utf8"
 
 	prommodels "github.com/prometheus/common/model"
 
@@ -22,12 +23,27 @@ type RuleLimits struct {
 	DefaultRuleEvaluationInterval time.Duration
 	// All intervals must be an integer multiple of this duration.
 	BaseInterval time.Duration
+	// MaxLabelsPerRule caps the number of labels on a rule. 0 means unlimited.
+	MaxLabelsPerRule int64
+	// MaxAnnotationsPerRule caps the number of annotations on a rule. 0 means unlimited.
+	MaxAnnotationsPerRule int64
+	// MaxAnnotationValueLength caps the length, in characters, of an annotation value. 0 means unlimited.
+	MaxAnnotationValueLength int64
+	// RulesPerRuleGroupLimit is the number of rules a group may hold before it is considered large.
+	RulesPerRuleGroupLimit int64
+	// EnforceRulesPerRuleGroupLimit rejects groups above RulesPerRuleGroupLimit instead of only logging.
+	EnforceRulesPerRuleGroupLimit bool
 }
 
 func RuleLimitsFromConfig(cfg *setting.UnifiedAlertingSettings, toggles featuremgmt.FeatureToggles) RuleLimits {
 	return RuleLimits{
 		DefaultRuleEvaluationInterval: cfg.DefaultRuleEvaluationInterval,
 		BaseInterval:                  cfg.BaseInterval,
+		MaxLabelsPerRule:              cfg.MaxLabelsPerRule,
+		MaxAnnotationsPerRule:         cfg.MaxAnnotationsPerRule,
+		MaxAnnotationValueLength:      cfg.MaxAnnotationValueLength,
+		RulesPerRuleGroupLimit:        cfg.RulesPerRuleGroupLimit,
+		EnforceRulesPerRuleGroupLimit: cfg.EnforceRulesPerRuleGroupLimit,
 	}
 }
 
@@ -86,6 +102,10 @@ func ValidateRuleNode(
 	if ruleNode.ApiRuleNode != nil {
 		newAlertRule.Annotations = ruleNode.Annotations
 		err = validateLabels(ruleNode.Labels)
+		if err != nil {
+			return nil, err
+		}
+		err = validateLabelsAndAnnotationsLimits(ruleNode.Labels, ruleNode.Annotations, limits)
 		if err != nil {
 			return nil, err
 		}
@@ -197,6 +217,30 @@ func validateLabels(l map[string]string) error {
 		}
 		if _, ok := ngmodels.LabelsUserCannotSpecify[key]; ok {
 			return fmt.Errorf("system reserved labels cannot be defined in the rule. Label %s is the reserved", key)
+		}
+	}
+	return nil
+}
+
+// validateLabelsAndAnnotationsLimits enforces the configured per-rule caps on the number of labels and annotations
+// and the length of annotation values. Annotation values are never included in the error message.
+func validateLabelsAndAnnotationsLimits(labels, annotations map[string]string, limits RuleLimits) error {
+	if limits.MaxLabelsPerRule > 0 && int64(len(labels)) > limits.MaxLabelsPerRule {
+		return fmt.Errorf("too many labels: %d (max %d)", len(labels), limits.MaxLabelsPerRule)
+	}
+	if limits.MaxAnnotationsPerRule > 0 && int64(len(annotations)) > limits.MaxAnnotationsPerRule {
+		return fmt.Errorf("too many annotations: %d (max %d)", len(annotations), limits.MaxAnnotationsPerRule)
+	}
+	if limits.MaxAnnotationValueLength > 0 {
+		keys := make([]string, 0, len(annotations))
+		for key := range annotations {
+			keys = append(keys, key)
+		}
+		sort.Strings(keys)
+		for _, key := range keys {
+			if n := int64(utf8.RuneCountInString(annotations[key])); n > limits.MaxAnnotationValueLength {
+				return fmt.Errorf("annotation %q value is too long: %d characters (max %d)", key, n, limits.MaxAnnotationValueLength)
+			}
 		}
 	}
 	return nil
