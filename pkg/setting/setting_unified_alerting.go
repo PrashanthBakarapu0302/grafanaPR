@@ -152,6 +152,14 @@ type UnifiedAlertingSettings struct {
 	StatePeriodicSaveJitterEnabled bool
 	RuleStatusSyncInterval         time.Duration
 	RulesPerRuleGroupLimit         int64
+	// EnforceRulesPerRuleGroupLimit rejects rule groups that exceed RulesPerRuleGroupLimit instead of only logging a warning.
+	EnforceRulesPerRuleGroupLimit bool
+	// MaxLabelsPerRule caps the number of labels on a single rule. 0 means unlimited.
+	MaxLabelsPerRule int64
+	// MaxAnnotationsPerRule caps the number of annotations on a single rule. 0 means unlimited.
+	MaxAnnotationsPerRule int64
+	// MaxAnnotationValueLength caps the length, in characters, of each annotation value. 0 means unlimited.
+	MaxAnnotationValueLength int64
 
 	// Retention period for Alertmanager notification log entries.
 	NotificationLogRetention time.Duration
@@ -552,8 +560,22 @@ func (cfg *Cfg) ReadUnifiedAlertingSettings(iniFile *ini.File) error {
 
 	uaCfg.DefaultRuleEvaluationInterval = max(uaMinInterval, DefaultRuleEvaluationInterval)
 
+	uaCfg.MaxLabelsPerRule = ua.Key("max_labels_per_rule").MustInt64(0)
+	if uaCfg.MaxLabelsPerRule < 0 {
+		return fmt.Errorf("setting 'max_labels_per_rule' is invalid, only 0 or a positive integer are allowed")
+	}
+	uaCfg.MaxAnnotationsPerRule = ua.Key("max_annotations_per_rule").MustInt64(0)
+	if uaCfg.MaxAnnotationsPerRule < 0 {
+		return fmt.Errorf("setting 'max_annotations_per_rule' is invalid, only 0 or a positive integer are allowed")
+	}
+	uaCfg.MaxAnnotationValueLength = ua.Key("max_annotation_value_length").MustInt64(0)
+	if uaCfg.MaxAnnotationValueLength < 0 {
+		return fmt.Errorf("setting 'max_annotation_value_length' is invalid, only 0 or a positive integer are allowed")
+	}
+
 	quotas := iniFile.Section("quota")
 	uaCfg.RulesPerRuleGroupLimit = quotas.Key("alerting_rule_group_rules").MustInt64(100)
+	uaCfg.EnforceRulesPerRuleGroupLimit = ua.Key("enforce_rules_per_rule_group_limit").MustBool(false)
 	uaCfg.EvaluationResultLimit = quotas.Key("alerting_rule_evaluation_results").MustInt(-1)
 
 	remoteAlertmanager := iniFile.Section("remote.alertmanager")
