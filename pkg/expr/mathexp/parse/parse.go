@@ -347,8 +347,22 @@ func (t *Tree) Func() (f *FuncNode) {
 	}
 	f = newFunc(token.pos, token.val, funcv)
 	t.expect(itemLeftParen, "func")
+	// Arguments are separated by commas: "f(a, b, c)". An empty argument list
+	// "f()" is allowed here and rejected by the arity check in FuncNode.Check.
+	if t.peek().typ == itemRightParen {
+		t.next()
+		return
+	}
 	for {
+		// Every argument position must hold an argument: a ")" or "," here (as in
+		// "f(1,)" or "f(,1)") falls to the default case and is reported by O().
 		switch token = t.next(); token.typ {
+		case itemString:
+			s, err := strconv.Unquote(token.val)
+			if err != nil {
+				t.errorf("Unquoting error: %s", err)
+			}
+			f.append(newString(token.pos, token.val, s))
 		default:
 			t.backup()
 			node := t.O()
@@ -356,14 +370,15 @@ func (t *Tree) Func() (f *FuncNode) {
 			if len(f.Args) == 1 && f.F.VariantReturn {
 				f.F.Return = node.Return()
 			}
-		case itemString:
-			s, err := strconv.Unquote(token.val)
-			if err != nil {
-				t.errorf("Unquoting error: %s", err)
-			}
-			f.append(newString(token.pos, token.val, s))
+		}
+		// After an argument only a comma (another argument follows) or the closing paren may follow.
+		switch next := t.next(); next.typ {
+		case itemComma:
+			continue
 		case itemRightParen:
 			return
+		default:
+			t.unexpected(next, fmt.Sprintf("arguments of %s", f.Name))
 		}
 	}
 }
