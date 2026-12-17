@@ -47,6 +47,8 @@ type Service interface {
 	UnstarQueryInQueryHistory(ctx context.Context, user *user.SignedInUser, UID string) (QueryHistoryDTO, error)
 	DeleteStaleQueriesInQueryHistory(ctx context.Context, olderThan int64) (int, error)
 	EnforceRowLimitInQueryHistory(ctx context.Context, limit int, starredQueries bool) (int, error)
+	StatsQueryHistory(ctx context.Context, user *user.SignedInUser, query QueryHistoryStatsQuery) (QueryHistoryStats, error)
+	BulkDeleteQueryHistory(ctx context.Context, user *user.SignedInUser, cmd BulkDeleteQueryHistoryCommand) (int64, error)
 }
 
 type QueryHistoryService struct {

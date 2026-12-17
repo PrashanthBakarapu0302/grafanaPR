@@ -42,6 +42,54 @@ type SearchInQueryHistoryQuery struct {
 	To             int64    `json:"to"`
 }
 
+// QueryHistoryStatsQuery is the filter for the query history stats
+type QueryHistoryStatsQuery struct {
+	From int64
+	To   int64
+}
+
+// QueryHistoryDatasourceCount is the number of query history entries for one data source
+type QueryHistoryDatasourceCount struct {
+	DatasourceUID string `json:"datasourceUid" xorm:"datasource_uid"`
+	Count         int64  `json:"count" xorm:"entry_count"`
+}
+
+// QueryHistoryStats is the summary of the query history of the signed-in user
+type QueryHistoryStats struct {
+	Total           int64                         `json:"total"`
+	Starred         int64                         `json:"starred"`
+	OldestCreatedAt int64                         `json:"oldestCreatedAt"`
+	NewestCreatedAt int64                         `json:"newestCreatedAt"`
+	ByDatasource    []QueryHistoryDatasourceCount `json:"byDatasource"`
+}
+
+// QueryHistoryStatsResponse is the response struct for the query history stats
+type QueryHistoryStatsResponse struct {
+	Result QueryHistoryStats `json:"result"`
+}
+
+// BulkDeleteQueryHistoryCommand is the command for deleting multiple query history entries at once.
+// At least one of UIDs, DatasourceUIDs or OlderThan must be set. Filters are combined with AND.
+// swagger:model
+type BulkDeleteQueryHistoryCommand struct {
+	// UIDs of the query history entries to delete. Maximum 1000 items.
+	// example: ["P8zM2I1nz"]
+	UIDs []string `json:"uids"`
+	// Data source UIDs; entries that query these data sources are deleted.
+	// example: ["PE1C5CBDA0504A6A3"]
+	DatasourceUIDs []string `json:"datasourceUids"`
+	// Delete entries created at or before this Unix timestamp in seconds. Must be greater than 0 to apply.
+	// example: 1643630762
+	OlderThan int64 `json:"olderThan"`
+	// Skip entries that the signed-in user has starred.
+	KeepStarred bool `json:"keepStarred"`
+}
+
+// BulkDeleteQueryHistoryResponse is the response struct for the bulk delete of query history
+type BulkDeleteQueryHistoryResponse struct {
+	Deleted int64 `json:"deleted"`
+}
+
 type QueryHistoryDTO struct {
 	UID           string           `json:"uid" xorm:"uid"`
 	DatasourceUID string           `json:"datasourceUid" xorm:"datasource_uid"`
