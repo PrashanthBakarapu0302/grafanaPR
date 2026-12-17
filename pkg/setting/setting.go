@@ -166,6 +166,11 @@ type Cfg struct {
 	EnforceDomain     bool
 	MinTLSVersion     string
 
+	// MaxRequestBodyBytes limits the size of request bodies. 0 disables the limit.
+	MaxRequestBodyBytes int64
+	// MaxRequestBodyExemptPaths lists URL path prefixes that are not subject to MaxRequestBodyBytes.
+	MaxRequestBodyExemptPaths []string
+
 	// FrontendDevServerURL is the origin of the frontend bundler's dev server. Empty unless
 	// Env is Dev. See readFrontendDevSettings.
 	FrontendDevServerURL string
@@ -2462,6 +2467,16 @@ func (cfg *Cfg) readServerSettings(iniFile *ini.File) error {
 
 	cfg.EnableGzip = server.Key("enable_gzip").MustBool(true)
 	cfg.EnforceDomain = server.Key("enforce_domain").MustBool(false)
+
+	maxRequestBodyBytes, err := server.Key("max_request_body_bytes").Int64()
+	if err != nil && server.HasKey("max_request_body_bytes") {
+		return fmt.Errorf("max_request_body_bytes must be an integer: %w", err)
+	}
+	if maxRequestBodyBytes < 0 {
+		return fmt.Errorf("max_request_body_bytes must be >= 0, got %d", maxRequestBodyBytes)
+	}
+	cfg.MaxRequestBodyBytes = maxRequestBodyBytes
+	cfg.MaxRequestBodyExemptPaths = util.SplitString(server.Key("max_request_body_exempt_paths").MustString(""))
 	staticRoot := valueAsString(server, "static_root_path", "")
 	cfg.StaticRootPath = makeAbsolute(staticRoot, cfg.HomePath)
 

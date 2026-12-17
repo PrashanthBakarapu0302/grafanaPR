@@ -315,6 +315,26 @@ Set this option to `true` to enable HTTP compression, this can improve
 transfer speed and bandwidth utilization. It is recommended that most
 users leave it set at the default of `true`, however compression might increase CPU usage on constrained environments or cause issues with poorly-configured reverse proxies.
 
+#### `max_request_body_bytes`
+
+Maximum size, in bytes, of an HTTP request body. Defaults to `0`, which
+means no limit. When set to a value above `0`, Grafana rejects a request
+whose `Content-Length` is larger than the limit with `413 Request Entity
+Too Large` before the handler runs. Requests without a `Content-Length`
+(for example chunked uploads) are cut off once they pass the limit, and
+the client receives `413` as well. `GET`, `HEAD` and `OPTIONS` requests
+are never limited. A negative value or a non-integer fails startup.
+
+Rejected requests are counted in the `grafana_http_request_body_rejected_total`
+metric, labelled with `reason="content_length"` or `reason="read_limit"`.
+
+#### `max_request_body_exempt_paths`
+
+Comma or space separated list of URL path prefixes that are not subject to
+`max_request_body_bytes`, for example upload endpoints. A prefix matches
+whole path segments only: `/api/ds` exempts `/api/ds` and `/api/ds/...`,
+but not `/api/dsx`. Defaults to empty.
+
 #### `cert_file`
 
 Path to the certificate file (if `protocol` is set to `https` or `h2`).
