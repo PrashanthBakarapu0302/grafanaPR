@@ -9,6 +9,8 @@ import { MatcherOperator } from 'app/plugins/datasource/alertmanager/types';
 import { type SilenceFormFields } from '../../types/silence-form';
 import { matcherFieldOptions } from '../../utils/alertmanager';
 
+import { findDuplicateMatchers, validateMatcherRegex } from './silenceValidation';
+
 interface Props {
   className?: string;
   /** A rule-scoped silence already targets one rule, so matchers only narrow it and are optional. */
@@ -22,10 +24,14 @@ const MatchersField = ({ className, scopedToRule }: Props) => {
   const {
     control,
     register,
+    getValues,
+    trigger,
     formState: { errors },
   } = formApi;
 
   const { fields: matchers = [], append, remove } = useFieldArray<SilenceFormFields>({ name: 'matchers' });
+
+  const duplicateMessage = t('alerting.matchers-field.message-duplicate', 'Duplicate matcher');
 
   return (
     <div className={className}>
@@ -53,6 +59,8 @@ const MatchersField = ({ className, scopedToRule }: Props) => {
                           value: required,
                           message: t('alerting.matchers-field.message.required', 'Required.'),
                         },
+                        validate: () =>
+                          findDuplicateMatchers(getValues('matchers')).includes(index) ? duplicateMessage : undefined,
                       })}
                       defaultValue={matcher.name}
                       placeholder={t('alerting.matchers-field.placeholder-label', 'label')}
@@ -65,7 +73,11 @@ const MatchersField = ({ className, scopedToRule }: Props) => {
                       render={({ field: { onChange, ref, ...field } }) => (
                         <Select
                           {...field}
-                          onChange={(value) => onChange(value.value)}
+                          onChange={(value) => {
+                            onChange(value.value);
+                            // A regex check depends on the operator, so re-check the value when it changes.
+                            trigger(`matchers.${index}.value`);
+                          }}
                           className={styles.matcherOptions}
                           options={matcherFieldOptions}
                           aria-label={t('alerting.matchers-field.aria-label-operator', 'operator')}
@@ -93,6 +105,8 @@ const MatchersField = ({ className, scopedToRule }: Props) => {
                           value: required,
                           message: t('alerting.matchers-field.message.required', 'Required.'),
                         },
+                        validate: () => validateMatcherRegex(getValues(`matchers.${index}`)),
+                        onChange: () => trigger(`matchers.${index}.name`),
                       })}
                       defaultValue={matcher.value}
                       placeholder={t('alerting.matchers-field.placeholder-value', 'value')}
