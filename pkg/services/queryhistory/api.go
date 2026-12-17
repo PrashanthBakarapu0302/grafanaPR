@@ -22,6 +22,8 @@ func (s *QueryHistoryService) registerAPIEndpoints() {
 		entities.Post("/star/:uid", middleware.ReqSignedIn, routing.Wrap(s.permissionsMiddleware(s.starHandler, "Failed to star query history")))
 		entities.Delete("/star/:uid", middleware.ReqSignedIn, routing.Wrap(s.permissionsMiddleware(s.unstarHandler, "Failed to unstar query history")))
 		entities.Patch("/:uid", middleware.ReqSignedIn, routing.Wrap(s.permissionsMiddleware(s.patchCommentHandler, "Failed to update comment of query in query history")))
+		entities.Get("/stats", middleware.ReqSignedIn, routing.Wrap(s.permissionsMiddleware(s.statsHandler, "Failed to get query history stats")))
+		entities.Post("/bulk-delete", middleware.ReqSignedIn, routing.Wrap(s.permissionsMiddleware(s.bulkDeleteHandler, "Failed to bulk delete query history")))
 	})
 }
 
