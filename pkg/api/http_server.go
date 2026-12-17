@@ -712,6 +712,9 @@ func (hs *HTTPServer) addMiddlewaresAndStaticRoutes() {
 	}
 
 	m.UseMiddleware(middleware.Recovery(hs.Cfg, hs.License))
+	if hs.Cfg.MaxRequestBodyBytes > 0 {
+		m.UseMiddleware(middleware.RequestBodyLimit(hs.Cfg))
+	}
 	m.UseMiddleware(hs.Csrf.Middleware())
 
 	hs.mapStatic(m, hs.Cfg.StaticRootPath, webassets.BuildDir, "public/build")
