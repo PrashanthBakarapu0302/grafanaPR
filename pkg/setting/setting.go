@@ -628,6 +628,12 @@ type Cfg struct {
 
 	// Query history
 	QueryHistoryEnabled bool
+	// QueryHistoryRetentionDays is how many days query history entries are kept; 0 keeps them forever.
+	QueryHistoryRetentionDays int
+	// QueryHistoryMaxRows caps the query_history table; 0 means no limit.
+	QueryHistoryMaxRows int
+	// QueryHistoryMaxStarredRows caps the query_history_star table; 0 means no limit.
+	QueryHistoryMaxStarredRows int
 
 	// Open feature settings
 	OpenFeature OpenFeatureSettings
