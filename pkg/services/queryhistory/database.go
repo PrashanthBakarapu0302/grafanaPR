@@ -415,3 +415,133 @@ func (s QueryHistoryService) enforceQueryHistoryRowLimit(ctx context.Context, li
 
 	return int(deletedRowsCount), nil
 }
+
+// statsQueryHistory returns the summary of the query history of the signed-in user in the org
+func (s QueryHistoryService) statsQueryHistory(ctx context.Context, user *user.SignedInUser, query QueryHistoryStatsQuery) (QueryHistoryStats, error) {
+	stats := QueryHistoryStats{ByDatasource: []QueryHistoryDatasourceCount{}}
+
+	err := s.store.WithDbSession(ctx, func(session *db.Session) error {
+		var aggregate struct {
+			Total           int64 `xorm:"total"`
+			Starred         int64 `xorm:"starred"`
+			OldestCreatedAt int64 `xorm:"oldest"`
+			NewestCreatedAt int64 `xorm:"newest"`
+		}
+		aggregateBuilder := db.SQLBuilder{}
+		aggregateBuilder.Write(`SELECT
+			COUNT(query_history.uid) AS total,
+			COUNT(query_history_star.query_uid) AS starred,
+			MIN(query_history.created_at) AS oldest,
+			MAX(query_history.created_at) AS newest
+			FROM query_history
+			LEFT JOIN query_history_star ON query_history_star.query_uid = query_history.uid AND query_history_star.user_id = ?
+			WHERE query_history.org_id = ? AND query_history.created_by = ? AND query_history.created_at >= ? AND query_history.created_at <= ?`,
+			user.UserID, user.OrgID, user.UserID, query.From, query.To)
+		if _, err := session.SQL(aggregateBuilder.GetSQLString(), aggregateBuilder.GetParams()...).Get(&aggregate); err != nil {
+			return err
+		}
+
+		var byDatasource []QueryHistoryDatasourceCount
+		byDatasourceBuilder := db.SQLBuilder{}
+		byDatasourceBuilder.Write(`SELECT
+			query_history.datasource_uid AS datasource_uid,
+			COUNT(query_history.uid) AS entry_count
+			FROM query_history
+			WHERE query_history.org_id = ? AND query_history.created_by = ? AND query_history.created_at >= ? AND query_history.created_at <= ?
+			GROUP BY query_history.datasource_uid
+			ORDER BY entry_count DESC, datasource_uid ASC`,
+			user.OrgID, user.UserID, query.From, query.To)
+		if err := session.SQL(byDatasourceBuilder.GetSQLString(), byDatasourceBuilder.GetParams()...).Find(&byDatasource); err != nil {
+			return err
+		}
+
+		stats.Total = aggregate.Total
+		stats.Starred = aggregate.Starred
+		stats.OldestCreatedAt = aggregate.OldestCreatedAt
+		stats.NewestCreatedAt = aggregate.NewestCreatedAt
+		if byDatasource != nil {
+			stats.ByDatasource = byDatasource
+		}
+		return nil
+	})
+	if err != nil {
+		return QueryHistoryStats{}, err
+	}
+
+	return stats, nil
+}
+
+// bulkDeleteQueryHistory deletes the query history entries of the signed-in user that match all the given filters
+// together with their star and details rows, in one transaction. It returns the number of deleted entries.
+func (s QueryHistoryService) bulkDeleteQueryHistory(ctx context.Context, user *user.SignedInUser, cmd BulkDeleteQueryHistoryCommand) (int64, error) {
+	var deleted int64
+
+	err := s.store.WithTransactionalDbSession(ctx, func(session *db.Session) error {
+		builder := db.SQLBuilder{}
+		builder.Write(`SELECT query_history.uid FROM query_history WHERE query_history.org_id = ? AND query_history.created_by = ?`,
+			user.OrgID, user.UserID)
+
+		if len(cmd.UIDs) > 0 {
+			builder.Write(" AND query_history.uid IN ("+sqlPlaceholders(len(cmd.UIDs))+")", stringsToAny(cmd.UIDs)...)
+		}
+
+		if len(cmd.DatasourceUIDs) > 0 {
+			ph := sqlPlaceholders(len(cmd.DatasourceUIDs))
+			builder.Write(" AND (query_history.datasource_uid IN ("+ph+") OR query_history.uid IN (SELECT i.query_history_item_uid FROM query_history_details i WHERE i.datasource_uid IN ("+ph+")))",
+				append(stringsToAny(cmd.DatasourceUIDs), stringsToAny(cmd.DatasourceUIDs)...)...)
+		}
+
+		if cmd.OlderThan > 0 {
+			builder.Write(" AND query_history.created_at <= ?", cmd.OlderThan)
+		}
+
+		if cmd.KeepStarred {
+			builder.Write(` AND query_history.uid NOT IN (SELECT st.query_uid FROM query_history_star st WHERE st.user_id = ?)`, user.UserID)
+		}
+
+		var uids []string
+		if err := session.SQL(builder.GetSQLString(), builder.GetParams()...).Find(&uids); err != nil {
+			return err
+		}
+		if len(uids) == 0 {
+			return nil
+		}
+
+		// Delete in chunks to stay within the bind parameter limits of every supported database.
+		// The uids are already selected above, so the deletes do not depend on the filters again.
+		const chunkSize = 500
+		for start := 0; start < len(uids); start += chunkSize {
+			end := min(start+chunkSize, len(uids))
+			chunk := uids[start:end]
+			ph := sqlPlaceholders(len(chunk))
+			args := stringsToAny(chunk)
+
+			if _, err := session.Exec("DELETE FROM query_history_star WHERE query_uid IN ("+ph+")", args...); err != nil {
+				return err
+			}
+			if _, err := session.Exec("DELETE FROM query_history_details WHERE query_history_item_uid IN ("+ph+")", args...); err != nil {
+				return err
+			}
+			res, err := session.Exec("DELETE FROM query_history WHERE org_id = ? AND created_by = ? AND uid IN ("+ph+")",
+				append([]any{user.OrgID, user.UserID}, args...)...)
+			if err != nil {
+				return err
+			}
+			n, err := res.RowsAffected()
+			if err != nil {
+				return err
+			}
+			deleted += n
+		}
+		return nil
+	})
+	if err != nil {
+		return 0, err
+	}
+
+	return deleted, nil
+}
+
+func sqlPlaceholders(n int) string {
+	return "?" + strings.Repeat(",?", n-1)
+}
