@@ -628,6 +628,12 @@ type Cfg struct {
 
 	// Query history
 	QueryHistoryEnabled bool
+	// QueryHistoryRetentionDays is how many days query history entries are kept; 0 keeps them forever.
+	QueryHistoryRetentionDays int
+	// QueryHistoryMaxRows caps the query_history table; 0 means no limit.
+	QueryHistoryMaxRows int
+	// QueryHistoryMaxStarredRows caps the query_history_star table; 0 means no limit.
+	QueryHistoryMaxStarredRows int
 
 	// Open feature settings
 	OpenFeature OpenFeatureSettings
@@ -1219,6 +1225,55 @@ func (cfg *Cfg) readGrafanaEnvironmentMetrics() error {
 	return nil
 }
 
+const maxQueryHistoryRetentionDays = 3650
+
+// readQueryHistorySettings reads the [query_history] section. Values are parsed strictly:
+// a non-integer or negative value fails the load with a message naming the key.
+func (cfg *Cfg) readQueryHistorySettings(iniFile *ini.File) error {
+	section := iniFile.Section("query_history")
+	cfg.QueryHistoryEnabled = section.Key("enabled").MustBool(true)
+
+	retentionDays, err := readNonNegativeInt(section, "retention_days", 14)
+	if err != nil {
+		return err
+	}
+	if retentionDays > maxQueryHistoryRetentionDays {
+		return fmt.Errorf("[query_history] retention_days must be at most %d, got %d", maxQueryHistoryRetentionDays, retentionDays)
+	}
+	cfg.QueryHistoryRetentionDays = retentionDays
+
+	maxRows, err := readNonNegativeInt(section, "max_rows", 200000)
+	if err != nil {
+		return err
+	}
+	cfg.QueryHistoryMaxRows = maxRows
+
+	maxStarredRows, err := readNonNegativeInt(section, "max_starred_rows", 150000)
+	if err != nil {
+		return err
+	}
+	cfg.QueryHistoryMaxStarredRows = maxStarredRows
+
+	return nil
+}
+
+// readNonNegativeInt returns the integer value of key, or defaultValue when the key is absent.
+// It returns an error naming the key when the value is not an integer or is negative.
+func readNonNegativeInt(section *ini.Section, key string, defaultValue int) (int, error) {
+	if !section.HasKey(key) {
+		return defaultValue, nil
+	}
+	raw := section.Key(key).String()
+	value, err := section.Key(key).Int()
+	if err != nil {
+		return 0, fmt.Errorf("[query_history] %s must be an integer, got %q", key, raw)
+	}
+	if value < 0 {
+		return 0, fmt.Errorf("[query_history] %s must not be negative, got %d", key, value)
+	}
+	return value, nil
+}
+
 func (cfg *Cfg) readAnnotationSettings() error {
 	section := cfg.Raw.Section("annotations")
 	cfg.AnnotationCleanupJobBatchSize = section.Key("cleanupjob_batchsize").MustInt64(100)
@@ -1780,8 +1835,9 @@ func (cfg *Cfg) parseINIFile(iniFile *ini.File) error {
 	news := iniFile.Section("news")
 	cfg.NewsFeedEnabled = news.Key("news_feed_enabled").MustBool(true)
 
-	queryHistory := iniFile.Section("query_history")
-	cfg.QueryHistoryEnabled = queryHistory.Key("enabled").MustBool(true)
+	if err := cfg.readQueryHistorySettings(iniFile); err != nil {
+		return err
+	}
 
 	shortLinks := iniFile.Section("short_links")
 	cfg.ShortLinkExpiration = shortLinks.Key("expire_time").MustInt(-1)
