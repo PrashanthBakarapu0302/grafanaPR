@@ -2537,6 +2537,22 @@ Configures Query history in Explore.
 #### `enabled`
 
 Enable or disable the Query history. Default is `enabled`.
+When disabled, the background job that deletes and limits query history is not scheduled either.
+
+#### `retention_days`
+
+The number of days to keep query history entries. Starred entries are kept.
+Set to `0` to keep query history forever. Default is `14`. Maximum is `3650`.
+
+#### `max_rows`
+
+The maximum number of rows kept in the query history table. Set to `0` for no limit. Default is `200000`.
+
+#### `max_starred_rows`
+
+The maximum number of starred query history rows kept. Set to `0` for no limit. Default is `150000`.
+
+Values must be non-negative integers. Grafana fails to start when a value is not an integer, is negative, or when `retention_days` is above `3650`.
 
 <hr>
 
