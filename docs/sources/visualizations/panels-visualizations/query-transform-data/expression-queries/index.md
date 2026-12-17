@@ -178,6 +178,26 @@ Ceil rounds the number up to the nearest integer value. For example, `ceil(3.123
 
 Floor rounds the number down to the nearest integer value. For example, `floor(3.123)` returns 3.
 
+###### sqrt
+
+Sqrt returns the square root of its argument which can be a number or a series. A negative value returns NaN. For example, `sqrt(16)` returns 4 and `sqrt($A)` is computed for each point of a series.
+
+###### exp
+
+Exp returns e raised to the power of its argument which can be a number or a series. For example, `exp(0)` returns 1 and `exp($A)`.
+
+###### sign
+
+Sign returns `-1` for negative values, `0` for zero and `1` for positive values. Inf and -Inf return `1` and `-1`, and NaN stays NaN. For example, `sign($A)`.
+
+###### pow
+
+Pow raises its first argument to the power of its second argument. The first argument can be a number or a series, and the second must be a number, for example `pow($A, 2)` or `pow(2, 3)`, which returns 8. The exponent cannot be a series.
+
+###### clamp
+
+Clamp limits a number or a series to the range from its second argument (lo) to its third argument (hi), for example `clamp($A, 0, 100)`. Each series point is clamped separately, and the labels are kept. The bounds must be numbers, not series. If lo is greater than hi, the expression returns an error that names both bounds. A NaN value stays NaN.
+
 #### Reduce
 
 Reduce takes one or more time series returned from a query or an expression and turns each series into a single number. The labels of the time series are kept as labels on each outputted reduced number.
