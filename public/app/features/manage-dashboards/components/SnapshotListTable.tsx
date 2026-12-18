@@ -1,17 +1,40 @@
-import { useCallback, useEffect, useState } from 'react';
-import { useAsyncFn } from 'react-use';
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { useAsyncFn, useDebounce } from 'react-use';
 
 import { Trans, t } from '@grafana/i18n';
 import { config } from '@grafana/runtime';
-import { Alert, Box, Button, ConfirmModal, EmptyState, ScrollContainer, TextLink } from '@grafana/ui';
+import { FlagKeys, getFeatureFlagClient } from '@grafana/runtime/internal';
+import {
+  Alert,
+  Box,
+  Button,
+  ConfirmModal,
+  EmptyState,
+  Input,
+  ScrollContainer,
+  Select,
+  Stack,
+  TextLink,
+} from '@grafana/ui';
 import {
   getDashboardSnapshotSrv,
   type Snapshot,
   type SnapshotListOptions,
   type SnapshotListPage,
+  type SnapshotSort,
 } from 'app/features/dashboard/services/SnapshotSrv';
 
 import { SnapshotListTableRow } from './SnapshotListTableRow';
+
+const SEARCH_DEBOUNCE_MS = 300;
+
+const sortOptions: Array<{ label: string; value: SnapshotSort }> = [
+  { label: t('snapshot.sort.newest', 'Newest'), value: 'created-desc' },
+  { label: t('snapshot.sort.oldest', 'Oldest'), value: 'created-asc' },
+  { label: t('snapshot.sort.name-asc', 'Name A-Z'), value: 'name-asc' },
+  { label: t('snapshot.sort.name-desc', 'Name Z-A'), value: 'name-desc' },
+  { label: t('snapshot.sort.expires-soonest', 'Expires soonest'), value: 'expires-asc' },
+];
 
 export async function getSnapshots(opts?: SnapshotListOptions): Promise<SnapshotListPage> {
   const page = await getDashboardSnapshotSrv().getSnapshots(opts);
@@ -28,18 +51,40 @@ export const SnapshotListTable = () => {
   const [snapshots, setSnapshots] = useState<Snapshot[]>([]);
   const [continueToken, setContinueToken] = useState<string | undefined>();
   const [removeSnapshot, setRemoveSnapshot] = useState<Snapshot | undefined>();
+  const [searchText, setSearchText] = useState('');
+  const [query, setQuery] = useState('');
+  const [sort, setSort] = useState<SnapshotSort | undefined>();
+  const showControls = !getFeatureFlagClient().getBooleanValue(FlagKeys.SnapshotsKubernetesSnapshots, false);
+
+  useDebounce(() => setQuery(searchText.trim()), SEARCH_DEBOUNCE_MS, [searchText]);
+
+  // Each reset gets a new id; a response that finishes after a newer reset is dropped.
+  const resetId = useRef(0);
 
   const [{ loading, error }, loadSnapshots] = useAsyncFn(
     async (token?: string) => {
-      const page = await getSnapshots(token ? { continue: token } : undefined);
+      const id = resetId.current;
+      const opts: SnapshotListOptions = token ? { continue: token } : {};
+      if (showControls) {
+        opts.query = query ? `%${query}%` : undefined;
+        opts.sort = sort;
+      }
+      const page = await getSnapshots(opts);
+      if (id !== resetId.current) {
+        return;
+      }
       setSnapshots((prev) => (token ? [...prev, ...page.items] : page.items));
       setContinueToken(page.continueToken);
     },
-    [],
+    [query, sort, showControls],
     { loading: true }
   );
 
+  // Changing the search or the sort starts again from page 1 with the new options.
   useEffect(() => {
+    resetId.current += 1;
+    setSnapshots([]);
+    setContinueToken(undefined);
     loadSnapshots();
   }, [loadSnapshots]);
 
@@ -75,7 +120,24 @@ export const SnapshotListTable = () => {
     );
   }
 
+  const isSearching = showControls && query !== '';
+
   if (!isInitialLoading && snapshots.length === 0 && !continueToken) {
+    if (isSearching) {
+      return (
+        <>
+          {showControls && (
+            <SnapshotListControls
+              searchText={searchText}
+              onSearchChange={setSearchText}
+              sort={sort}
+              onSortChange={setSort}
+            />
+          )}
+          <EmptyState variant="not-found" message={t('snapshot.no-match.message', 'No snapshots match your search')} />
+        </>
+      );
+    }
     return (
       <EmptyState
         variant="call-to-action"
@@ -96,6 +158,14 @@ export const SnapshotListTable = () => {
 
   return (
     <ScrollContainer overflowY="visible" overflowX="auto" width="100%">
+      {showControls && (
+        <SnapshotListControls
+          searchText={searchText}
+          onSearchChange={setSearchText}
+          sort={sort}
+          onSortChange={setSort}
+        />
+      )}
       <table className="filter-table">
         <thead>
           <tr>
@@ -157,6 +227,36 @@ export const SnapshotListTable = () => {
     </ScrollContainer>
   );
 };
+
+interface SnapshotListControlsProps {
+  searchText: string;
+  onSearchChange: (value: string) => void;
+  sort: SnapshotSort | undefined;
+  onSortChange: (value: SnapshotSort | undefined) => void;
+}
+
+function SnapshotListControls({ searchText, onSearchChange, sort, onSortChange }: SnapshotListControlsProps) {
+  return (
+    <Stack direction="row" gap={2} alignItems="center" wrap="wrap">
+      <Input
+        type="search"
+        width={40}
+        value={searchText}
+        placeholder={t('snapshot.search.placeholder', 'Search snapshots')}
+        aria-label={t('snapshot.search.label', 'Search snapshots')}
+        onChange={(e) => onSearchChange(e.currentTarget.value)}
+      />
+      <Select
+        width={28}
+        aria-label={t('snapshot.sort.label', 'Sort snapshots')}
+        options={sortOptions}
+        value={sort}
+        placeholder={t('snapshot.sort.placeholder', 'Newest')}
+        onChange={(option) => onSortChange(option?.value)}
+      />
+    </Stack>
+  );
+}
 
 interface LoadMoreButtonProps {
   onClick: () => void;
