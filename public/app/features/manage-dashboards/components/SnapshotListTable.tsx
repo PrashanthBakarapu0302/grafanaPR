@@ -1,17 +1,29 @@
 import { useCallback, useEffect, useState } from 'react';
-import { useAsyncFn } from 'react-use';
+import { useAsyncFn, useDebounce } from 'react-use';
 
 import { Trans, t } from '@grafana/i18n';
 import { config } from '@grafana/runtime';
-import { Alert, Box, Button, ConfirmModal, EmptyState, ScrollContainer, TextLink } from '@grafana/ui';
+import { FlagKeys, getFeatureFlagClient } from '@grafana/runtime/internal';
+import { Alert, Box, Button, ConfirmModal, EmptyState, Field, Input, ScrollContainer, Select, TextLink } from '@grafana/ui';
 import {
   getDashboardSnapshotSrv,
   type Snapshot,
   type SnapshotListOptions,
   type SnapshotListPage,
+  type SnapshotSort,
 } from 'app/features/dashboard/services/SnapshotSrv';
 
 import { SnapshotListTableRow } from './SnapshotListTableRow';
+
+const SEARCH_DEBOUNCE_MS = 300;
+
+const sortOptions: Array<{ label: string; value: SnapshotSort }> = [
+  { label: t('snapshot.sort.newest', 'Newest'), value: 'created-desc' },
+  { label: t('snapshot.sort.oldest', 'Oldest'), value: 'created-asc' },
+  { label: t('snapshot.sort.name-asc', 'Name A-Z'), value: 'name-asc' },
+  { label: t('snapshot.sort.name-desc', 'Name Z-A'), value: 'name-desc' },
+  { label: t('snapshot.sort.expires-soonest', 'Expires soonest'), value: 'expires-asc' },
+];
 
 export async function getSnapshots(opts?: SnapshotListOptions): Promise<SnapshotListPage> {
   const page = await getDashboardSnapshotSrv().getSnapshots(opts);
