@@ -101,3 +101,50 @@ describe('BarGauge Panel Migrations', () => {
     `);
   });
 });
+
+describe('BarGauge sortByValue migration', () => {
+  const panelWith = (options: Record<string, unknown>) =>
+    ({ id: 1, pluginVersion: '13.0.0', options, fieldConfig: { defaults: {}, overrides: [] } }) as unknown as PanelModel;
+
+  it('maps sortByValue true to sortOrder desc and removes sortByValue', () => {
+    const result = barGaugePanelMigrationHandler(panelWith({ sortByValue: true })) as Record<string, unknown>;
+    expect(result.sortOrder).toBe('desc');
+    expect(result).not.toHaveProperty('sortByValue');
+  });
+
+  it('maps sortByValue false to sortOrder none', () => {
+    const result = barGaugePanelMigrationHandler(panelWith({ sortByValue: false })) as Record<string, unknown>;
+    expect(result.sortOrder).toBe('none');
+    expect(result).not.toHaveProperty('sortByValue');
+  });
+
+  it('maps a missing sortByValue to none without adding it back', () => {
+    const result = barGaugePanelMigrationHandler(panelWith({ displayMode: 'basic' })) as Record<string, unknown>;
+    expect(result).not.toHaveProperty('sortOrder');
+    expect(result).not.toHaveProperty('sortByValue');
+  });
+
+  it('keeps an existing sortOrder and still removes sortByValue', () => {
+    const result = barGaugePanelMigrationHandler(
+      panelWith({ sortByValue: true, sortOrder: 'asc' })
+    ) as Record<string, unknown>;
+    expect(result.sortOrder).toBe('asc');
+    expect(result).not.toHaveProperty('sortByValue');
+  });
+
+  it('keeps the shared single-stat migration output', () => {
+    const result = barGaugePanelMigrationHandler(
+      panelWith({ sortByValue: true, orientation: 'vertical', reduceOptions: { calcs: ['last'] } })
+    ) as Record<string, unknown>;
+    expect(result.reduceOptions).toEqual({ calcs: ['last'] });
+    expect(result.orientation).toBe('vertical');
+  });
+
+  it('gives the same result when run twice', () => {
+    const once = barGaugePanelMigrationHandler(panelWith({ sortByValue: true }));
+    const twice = barGaugePanelMigrationHandler(
+      panelWith(JSON.parse(JSON.stringify(once)) as Record<string, unknown>)
+    );
+    expect(twice).toEqual(once);
+  });
+});

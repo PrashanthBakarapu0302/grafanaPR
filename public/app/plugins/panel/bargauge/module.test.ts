@@ -70,6 +70,33 @@ describe('bargauge module', () => {
     expect(items.filter((item) => item.showIf?.(vertical, undefined))).toHaveLength(1);
   });
 
+  it('defaults sort order to none and max bars to 0 (show all)', () => {
+    const items = buildItems();
+    expect(items.find((item) => item.path === 'sortOrder')?.defaultValue).toBe('none');
+    expect(items.find((item) => item.path === 'maxBars')?.defaultValue).toBe(0);
+  });
+
+  it('offers None, Ascending and Descending as sort order radio values', () => {
+    const sortOrder = buildItems().find((item) => item.path === 'sortOrder');
+    const values = (sortOrder?.settings?.options ?? []).map((option: { value: string }) => option.value);
+    expect(values).toEqual(['none', 'asc', 'desc']);
+    expect(sortOrder?.showIf).toBeUndefined();
+  });
+
+  it('gives max bars a 0-100 slider in steps of 1 and is always shown', () => {
+    const maxBars = buildItems().find((item) => item.path === 'maxBars');
+    expect(maxBars?.settings).toEqual({ min: 0, max: 100, step: 1 });
+    expect(maxBars?.description).toBe('0 shows all bars');
+    expect(maxBars?.showIf).toBeUndefined();
+  });
+
+  it('places sort order and max bars after text mode', () => {
+    const paths = buildItems().map((item) => item.path);
+    const textMode = paths.indexOf('textMode');
+    expect(paths.indexOf('sortOrder')).toBe(textMode + 1);
+    expect(paths.indexOf('maxBars')).toBe(textMode + 2);
+  });
+
   it('hides "show unfilled" for the LCD display mode', () => {
     const showUnfilled = buildItems().find((item) => item.path === 'showUnfilled');
     expect(showUnfilled?.showIf?.({ displayMode: BarGaugeDisplayMode.Lcd } as Options, undefined)).toBe(false);
