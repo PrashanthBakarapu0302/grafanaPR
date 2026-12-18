@@ -599,7 +599,8 @@ export type PanelActionClickedItem =
   | 'unlink_library_panel'
   | 'replace_library_panel'
   | 'new_library_panel'
-  | 'rename_library_panel';
+  | 'rename_library_panel'
+  | 'edit_metadata';
 
 export type PanelSettingItem =
   | 'change_panel_title'

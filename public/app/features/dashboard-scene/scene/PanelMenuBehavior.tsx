@@ -49,6 +49,7 @@ import { getPanelIdForVizPanel } from '../utils/utils-panels';
 
 import { DashboardScene } from './DashboardScene';
 import { VizPanelLinks, type VizPanelLinksMenu } from './PanelLinks';
+import { PanelMetadataModal } from './PanelMetadataModal';
 import { UnlinkLibraryPanelModal } from './UnlinkLibraryPanelModal';
 import { VizPanelHeaderActions } from './VizPanelHeaderActions';
 import {
@@ -250,6 +251,23 @@ export function panelMenuBehavior(menu: VizPanelMenu) {
           dashboard.copyPanel(panel);
         },
         shortcut: 'p c',
+      });
+    }
+
+    if (
+      getFeatureFlagClient().getBooleanValue(FlagKeys.GrafanaPanelQuickEditMetadata, false) &&
+      isFullDashboardEditing(dashboard.state) &&
+      !isReadOnlyRepeat &&
+      !isEditingPanel &&
+      !isLibraryPanel(panel)
+    ) {
+      moreSubMenu.push({
+        text: t('panel.header-menu.edit-title-and-description', 'Edit title and description'),
+        iconClassName: 'pen',
+        onClick: () => {
+          reportPanelAction('edit_metadata');
+          dashboard.showModal(new PanelMetadataModal({ panelRef: panel.getRef() }));
+        },
       });
     }
 

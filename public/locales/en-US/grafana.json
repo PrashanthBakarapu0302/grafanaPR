@@ -6324,6 +6324,7 @@
       "panel-edit": "Panel changes",
       "panel-fit-content": "Panel auto fit content",
       "panel-max-repeats-per-row": "Max repeats per row",
+      "panel-metadata": "Edit panel title and description",
       "panel-preset": "Apply panel preset",
       "panel-repeat-direction": "Repeat direction",
       "panel-repeat-variable": "Panel repeat by",
@@ -6699,6 +6700,16 @@
       "only-overrides-button-tooltip": "Show only overrides",
       "placeholder-search-options": "Search options",
       "visualization-button-tooltip": "Search options"
+    },
+    "panel-metadata-modal": {
+      "cancel": "Cancel",
+      "description-label": "Description",
+      "description-too-long": "Description must be 500 characters or fewer",
+      "save": "Save",
+      "title": "Edit title and description",
+      "title-label": "Title",
+      "title-required": "Title is required",
+      "title-too-long": "Title must be 120 characters or fewer"
     },
     "plan-building-overlay": {
       "quip-corners": "Polishing the panel corners…",
@@ -14579,6 +14590,7 @@
       "download-diagnostics": "Download diagnostics",
       "duplicate": "Duplicate",
       "edit": "Edit",
+      "edit-title-and-description": "Edit title and description",
       "explore": "Explore",
       "get-help": "Get help",
       "group-by": "Group by…",

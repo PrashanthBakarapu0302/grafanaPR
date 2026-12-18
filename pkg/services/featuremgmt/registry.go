@@ -3645,6 +3645,14 @@ var (
 			Generate:     Generate{React: true},
 		},
 		{
+			Name:        "grafana.panelQuickEditMetadata",
+			Description: "Adds a quick Edit title and description action to the panel menu",
+			Stage:       FeatureStageExperimental,
+			Owner:       grafanaDashboardsSquad,
+			Expression:  "false",
+			Generate:    Generate{React: true},
+		},
+		{
 			Name:         "grafana.folderPickerFolderEditAccess",
 			Description:  "Shows folders the user cannot edit as read only in the folder picker, instead of hiding them",
 			Stage:        FeatureStageExperimental,

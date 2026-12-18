@@ -217,6 +217,7 @@ declare module "@openfeature/core" {
     | "grafana.panelActionsPopover"
     | "grafana.dashboardSidebarExplicitOpen"
     | "grafana.panelQuickEdits"
+    | "grafana.panelQuickEditMetadata"
     | "grafana.folderPickerFolderEditAccess"
     | "grafana.folderPickerSearchFullPath"
     | "grafana.panelOptionInterpolation"

@@ -44,6 +44,7 @@ import { LibraryPanelBehavior } from './LibraryPanelBehavior';
 import { NewAlertRuleDrawer } from './NewAlertRuleDrawer';
 import { VizPanelLinks, VizPanelLinksMenu } from './PanelLinks';
 import { onRemovePanel, panelMenuBehavior, toggleVizPanelLegend } from './PanelMenuBehavior';
+import { PanelMetadataModal } from './PanelMetadataModal';
 import { VizPanelHeaderActions } from './VizPanelHeaderActions';
 import { DefaultGridLayoutManager } from './layout-default/DefaultGridLayoutManager';
 
@@ -1542,6 +1543,85 @@ describe('panelMenuBehavior', () => {
 
       const texts = (menu.state.items ?? []).map((item) => (item.type === 'divider' ? '---' : item.text));
       expect(texts.slice(-4)).toEqual(['---', 'Add to notebook', '---', 'Remove']);
+    });
+  });
+
+  describe('Edit title and description', () => {
+    const itemText = 'Edit title and description';
+
+    afterEach(() => {
+      setTestFlags({});
+    });
+
+    async function getMoreItemTexts(options: {
+      flag: boolean;
+      isEditing?: boolean;
+      repeatSourceKey?: string;
+      isLibrary?: boolean;
+      editPanel?: boolean;
+    }) {
+      setTestFlags({ [FlagKeys.GrafanaPanelQuickEditMetadata]: options.flag });
+      const { scene, menu, panel } = await buildTestScene({});
+      scene.setState({ isEditing: options.isEditing ?? true });
+      if (options.repeatSourceKey) {
+        panel.setState({ repeatSourceKey: options.repeatSourceKey });
+      }
+      if (options.isLibrary) {
+        panel.setState({ $behaviors: [new LibraryPanelBehavior({ isLoaded: true, uid: 'uid', name: 'Library' })] });
+      }
+      if (options.editPanel) {
+        scene.setState({ editPanel: buildPanelEditScene(panel) });
+      }
+      panel.getPlugin = () => getPanelPlugin({ skipDataQuery: false });
+      menu.activate();
+      await new Promise((r) => setTimeout(r, 1));
+
+      return menu.state.items?.find((i) => i.text === 'More...')?.subMenu?.map((i) => i.text) ?? [];
+    }
+
+    it('is not offered when the toggle is off', async () => {
+      expect(await getMoreItemTexts({ flag: false })).not.toContain(itemText);
+    });
+
+    it('is offered in full edit mode when the toggle is on', async () => {
+      expect(await getMoreItemTexts({ flag: true })).toContain(itemText);
+    });
+
+    it('is not offered when the dashboard is not being edited', async () => {
+      expect(await getMoreItemTexts({ flag: true, isEditing: false })).not.toContain(itemText);
+    });
+
+    it('is not offered for a read-only repeat clone', async () => {
+      expect(await getMoreItemTexts({ flag: true, repeatSourceKey: 'panel-1' })).not.toContain(itemText);
+    });
+
+    it('is not offered for a library panel', async () => {
+      expect(await getMoreItemTexts({ flag: true, isLibrary: true })).not.toContain(itemText);
+    });
+
+    it('is not offered while the panel editor is open', async () => {
+      expect(await getMoreItemTexts({ flag: true, editPanel: true })).not.toContain(itemText);
+    });
+
+    it('reports edit_metadata and opens the modal when clicked', async () => {
+      setTestFlags({ [FlagKeys.GrafanaPanelQuickEditMetadata]: true });
+      const track = jest.spyOn(DashboardInteractions, 'panelActionClicked').mockImplementation();
+      try {
+        const { scene, menu, panel } = await buildTestScene({});
+        scene.setState({ isEditing: true });
+        const showModal = jest.spyOn(scene, 'showModal').mockImplementation();
+        panel.getPlugin = () => getPanelPlugin({ skipDataQuery: false });
+        menu.activate();
+        await new Promise((r) => setTimeout(r, 1));
+
+        const moreMenu = menu.state.items?.find((i) => i.text === 'More...')?.subMenu ?? [];
+        moreMenu.find((i) => i.text === itemText)?.onClick?.({} as React.MouseEvent);
+
+        expect(track).toHaveBeenCalledWith('edit_metadata', 12, 'panel', 'table');
+        expect(showModal).toHaveBeenCalledWith(expect.any(PanelMetadataModal));
+      } finally {
+        track.mockRestore();
+      }
     });
   });
 

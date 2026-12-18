@@ -286,6 +286,8 @@ export const FlagKeys = {
   GrafanaPanelOptionInterpolation: "grafana.panelOptionInterpolation",
   /** Let panel plugins register system transformations */
   GrafanaPanelPluginTransformations: "grafana.panelPluginTransformations",
+  /** Adds a quick Edit title and description action to the panel menu */
+  GrafanaPanelQuickEditMetadata: "grafana.panelQuickEditMetadata",
   /** Adds quick edits for a panel's most-changed options to the panel edit popover in dashboard edit mode */
   GrafanaPanelQuickEdits: "grafana.panelQuickEdits",
   /** Shows a Documentation tab on the plugin details page for plugins that ship catalog docs */
@@ -1946,6 +1948,17 @@ export const useFlagGrafanaPanelOptionInterpolation = (options?: ReactFlagEvalua
  */
 export const useFlagGrafanaPanelPluginTransformations = (options?: ReactFlagEvaluationOptions): boolean => {
   return useFlag("grafana.panelPluginTransformations", false, options).value;
+};
+
+/**
+ * Adds a quick Edit title and description action to the panel menu
+ *
+ * **Details:**
+ * - flag key: `grafana.panelQuickEditMetadata`
+ * - default value: `false`
+ */
+export const useFlagGrafanaPanelQuickEditMetadata = (options?: ReactFlagEvaluationOptions): boolean => {
+  return useFlag("grafana.panelQuickEditMetadata", false, options).value;
 };
 
 /**
