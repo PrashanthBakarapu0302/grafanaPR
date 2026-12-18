@@ -14,24 +14,28 @@ import * as common from '@grafana/schema';
 
 export interface Options extends common.OptionsWithLegend, common.SingleStatBaseOptions {
   displayMode: common.BarGaugeDisplayMode;
+  maxBars: number;
   maxVizHeight: number;
   minVizHeight: number;
   minVizWidth: number;
   namePlacement: common.BarGaugeNamePlacement;
   showUnfilled: boolean;
   sizing: common.BarGaugeSizing;
+  sortOrder: ('none' | 'asc' | 'desc');
   textMode: common.BigValueTextMode;
   valueMode: common.BarGaugeValueMode;
 }
 
 export const defaultOptions: Partial<Options> = {
   displayMode: common.BarGaugeDisplayMode.Gradient,
+  maxBars: 0,
   maxVizHeight: 300,
   minVizHeight: 16,
   minVizWidth: 8,
   namePlacement: common.BarGaugeNamePlacement.Auto,
   showUnfilled: true,
   sizing: common.BarGaugeSizing.Auto,
+  sortOrder: 'none',
   textMode: common.BigValueTextMode.Auto,
   valueMode: common.BarGaugeValueMode.Color,
 };

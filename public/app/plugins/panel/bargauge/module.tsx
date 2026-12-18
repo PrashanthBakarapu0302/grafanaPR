@@ -88,6 +88,31 @@ export const plugin = new PanelPlugin<Options>(BarGaugePanel)
         },
         defaultValue: defaultOptions.textMode,
       })
+      .addRadio({
+        path: 'sortOrder',
+        name: t('bargauge.name-sort-order', 'Sort order'),
+        category,
+        settings: {
+          options: [
+            { value: 'none', label: t('bargauge.sort-order-options.label-none', 'None') },
+            { value: 'asc', label: t('bargauge.sort-order-options.label-ascending', 'Ascending') },
+            { value: 'desc', label: t('bargauge.sort-order-options.label-descending', 'Descending') },
+          ],
+        },
+        defaultValue: defaultOptions.sortOrder,
+      })
+      .addSliderInput({
+        path: 'maxBars',
+        name: t('bargauge.name-max-bars', 'Max bars'),
+        category,
+        description: t('bargauge.description-max-bars', '0 shows all bars'),
+        defaultValue: defaultOptions.maxBars,
+        settings: {
+          min: 0,
+          max: 100,
+          step: 1,
+        },
+      })
       .addBooleanSwitch({
         path: 'showUnfilled',
         name: t('bargauge.name-show-unfilled-area', 'Show unfilled area'),
