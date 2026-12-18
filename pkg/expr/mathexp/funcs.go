@@ -1,6 +1,7 @@
 package mathexp
 
 import (
+	"fmt"
 	"math"
 
 	"github.com/grafana/grafana/pkg/expr/mathexp/parse"
@@ -68,6 +69,142 @@ var builtins = map[string]parse.Func{
 		VariantReturn: true,
 		F:             floor,
 	},
+	"clamp": {
+		Args:          []parse.ReturnType{parse.TypeVariantSet, parse.TypeScalar, parse.TypeScalar},
+		VariantReturn: true,
+		F:             clamp,
+	},
+	"pow": {
+		Args:          []parse.ReturnType{parse.TypeVariantSet, parse.TypeScalar},
+		VariantReturn: true,
+		F:             pow,
+	},
+	"sqrt": {
+		Args:          []parse.ReturnType{parse.TypeVariantSet},
+		VariantReturn: true,
+		F:             sqrt,
+	},
+	"exp": {
+		Args:          []parse.ReturnType{parse.TypeVariantSet},
+		VariantReturn: true,
+		F:             exp,
+	},
+	"sign": {
+		Args:          []parse.ReturnType{parse.TypeVariantSet},
+		VariantReturn: true,
+		F:             sign,
+	},
+}
+
+// scalarArg returns the float value of a Scalar argument, or nil when it is null.
+func scalarArg(name string, res Results) (*float64, error) {
+	if len(res.Values) != 1 || res.Values[0].Type() != parse.TypeScalar {
+		return nil, fmt.Errorf("%s: expected a scalar argument", name)
+	}
+	return res.Values[0].(Scalar).GetFloat64Value(), nil
+}
+
+// clamp limits each result in NumberSet, SeriesSet, or Scalar to the range [lo, hi].
+// If lo or hi is null or NaN, every value is NaN.
+func clamp(e *State, varSet Results, loRes Results, hiRes Results) (Results, error) {
+	lo, err := scalarArg("clamp", loRes)
+	if err != nil {
+		return Results{}, err
+	}
+	hi, err := scalarArg("clamp", hiRes)
+	if err != nil {
+		return Results{}, err
+	}
+	if lo != nil && hi != nil && !math.IsNaN(*lo) && !math.IsNaN(*hi) && *lo > *hi {
+		return Results{}, fmt.Errorf("clamp: lo (%v) must be <= hi (%v)", *lo, *hi)
+	}
+	newRes := Results{}
+	for _, res := range varSet.Values {
+		newVal, err := perFloat(e, res, func(x float64) float64 {
+			if lo == nil || hi == nil || math.IsNaN(x) || math.IsNaN(*lo) || math.IsNaN(*hi) {
+				return math.NaN()
+			}
+			return math.Min(math.Max(x, *lo), *hi)
+		})
+		if err != nil {
+			return newRes, err
+		}
+		newRes.Values = append(newRes.Values, newVal)
+	}
+	return newRes, nil
+}
+
+// pow raises each result in NumberSet, SeriesSet, or Scalar to the power y using math.Pow.
+// If y is null or NaN, every value is NaN.
+func pow(e *State, varSet Results, yRes Results) (Results, error) {
+	y, err := scalarArg("pow", yRes)
+	if err != nil {
+		return Results{}, err
+	}
+	newRes := Results{}
+	for _, res := range varSet.Values {
+		newVal, err := perFloat(e, res, func(x float64) float64 {
+			if y == nil || math.IsNaN(*y) {
+				return math.NaN()
+			}
+			return math.Pow(x, *y)
+		})
+		if err != nil {
+			return newRes, err
+		}
+		newRes.Values = append(newRes.Values, newVal)
+	}
+	return newRes, nil
+}
+
+// sqrt returns the square root for each result in NumberSet, SeriesSet, or Scalar. Negative values give NaN.
+func sqrt(e *State, varSet Results) (Results, error) {
+	newRes := Results{}
+	for _, res := range varSet.Values {
+		newVal, err := perFloat(e, res, math.Sqrt)
+		if err != nil {
+			return newRes, err
+		}
+		newRes.Values = append(newRes.Values, newVal)
+	}
+	return newRes, nil
+}
+
+// exp returns e raised to each result in NumberSet, SeriesSet, or Scalar.
+func exp(e *State, varSet Results) (Results, error) {
+	newRes := Results{}
+	for _, res := range varSet.Values {
+		newVal, err := perFloat(e, res, math.Exp)
+		if err != nil {
+			return newRes, err
+		}
+		newRes.Values = append(newRes.Values, newVal)
+	}
+	return newRes, nil
+}
+
+// sign returns -1, 0 or 1 for each result in NumberSet, SeriesSet, or Scalar. NaN stays NaN.
+func sign(e *State, varSet Results) (Results, error) {
+	newRes := Results{}
+	for _, res := range varSet.Values {
+		newVal, err := perFloat(e, res, func(x float64) float64 {
+			switch {
+			case math.IsNaN(x):
+				return math.NaN()
+			case x > 0:
+				return 1
+			case x < 0:
+				return -1
+			default:
+				return 0
+			}
+		})
+		if err != nil {
+			return newRes, err
+		}
+		newRes.Values = append(newRes.Values, newVal)
+	}
+	return newRes, nil
 }
 
 // abs returns the absolute value for each result in NumberSet, SeriesSet, or Scalar

@@ -178,6 +178,26 @@ Ceil rounds the number up to the nearest integer value. For example, `ceil(3.123
 
 Floor rounds the number down to the nearest integer value. For example, `floor(3.123)` returns 3.
 
+###### clamp
+
+Clamp limits a value to the range from `lo` to `hi`. The first argument can be a number, a series, or a scalar, and the result keeps its type and labels. The second and third arguments must be scalars. For example, `clamp($A, 0, 100)` or `clamp(150, 0, 100)` returns 100. If `lo` is greater than `hi`, the expression fails with an error such as `clamp: lo (10) must be <= hi (1)`. If the value or a bound is NaN or null, the result is NaN. A value of `+Inf` is clamped to `hi`, and `-Inf` is clamped to `lo`.
+
+###### pow
+
+Pow raises the first argument to the power of the second argument, using the same rules as `math.Pow`. The first argument can be a number, a series, or a scalar. The second argument must be a scalar. For example, `pow($A, 2)` or `pow(2, 10)` returns 1024. A NaN or null value, or a NaN or null exponent, gives NaN.
+
+###### sqrt
+
+Sqrt returns the square root of its argument, which can be a number or a series. A negative value returns NaN. For example, `sqrt(16)` returns 4 and `sqrt(-1)` returns NaN. `sqrt(+Inf)` returns `+Inf`.
+
+###### exp
+
+Exp returns e raised to the power of its argument, which can be a number or a series. For example, `exp(0)` returns 1 and `exp($A)` applies the function to each point. `exp(-Inf)` returns 0, and `exp(NaN)` returns NaN.
+
+###### sign
+
+Sign returns `-1` for a negative value, `0` for zero, and `1` for a positive value. The argument can be a number or a series. For example, `sign(-3.5)` returns -1. NaN stays NaN, and `+Inf` and `-Inf` return `1` and `-1`.
+
 #### Reduce
 
 Reduce takes one or more time series returned from a query or an expression and turns each series into a single number. The labels of the time series are kept as labels on each outputted reduced number.
