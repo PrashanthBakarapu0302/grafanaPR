@@ -23,6 +23,8 @@ exports[`bargauge module registers the expected bar gauge options 1`] = `
   "namePlacement",
   "namePlacement",
   "textMode",
+  "sortOrder",
+  "maxBars",
   "showUnfilled",
   "sizing",
   "minVizWidth",
