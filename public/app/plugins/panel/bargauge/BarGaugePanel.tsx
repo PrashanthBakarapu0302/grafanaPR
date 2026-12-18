@@ -2,11 +2,13 @@ import { isNumber } from 'lodash';
 import { type JSX } from 'react';
 
 import {
+  type DataFrame,
   type DisplayValueAlignmentFactors,
   type FieldConfig,
   type FieldDisplay,
   getDisplayValueAlignmentFactors,
   getFieldDisplayValues,
+  type GrafanaTheme2,
   type PanelProps,
   VizOrientation,
 } from '@grafana/data';
@@ -88,16 +90,12 @@ export function BarGaugePanel(props: BarGaugePanelProps) {
     return renderComponent(valueProps, {});
   };
 
+  // Bars, legend and alignment all use this one sorted and limited list.
   const getValues = (): FieldDisplay[] => {
-    return getFieldDisplayValues({
-      fieldConfig,
-      reduceOptions: options.reduceOptions,
-      replaceVariables,
-      theme,
-      data: data.series,
-      timeZone,
-    });
+    return getDisplayedValues(data.series, fieldConfig, options, replaceVariables, theme, timeZone);
   };
+
+  const displayedValues = getValues();
 
   const { minVizWidth, minVizHeight, maxVizHeight } = calcBarSize(
     options,
@@ -105,7 +103,7 @@ export function BarGaugePanel(props: BarGaugePanelProps) {
   );
 
   return (
-    <VizLayout width={width} height={height} legend={getLegend(options, data)}>
+    <VizLayout width={width} height={height} legend={getLegend(options, data, displayedValues)}>
       {(vizWidth: number, vizHeight: number) => {
         return (
           <VizRepeater
@@ -126,6 +124,56 @@ export function BarGaugePanel(props: BarGaugePanelProps) {
       }}
     </VizLayout>
   );
+}
+
+export function getDisplayedValues(
+  series: DataFrame[],
+  fieldConfig: BarGaugePanelProps['fieldConfig'],
+  options: Options,
+  replaceVariables: BarGaugePanelProps['replaceVariables'],
+  theme: GrafanaTheme2,
+  timeZone: BarGaugePanelProps['timeZone']
+): FieldDisplay[] {
+  const values = getFieldDisplayValues({
+    fieldConfig,
+    reduceOptions: options.reduceOptions,
+    replaceVariables,
+    theme,
+    data: series,
+    timeZone,
+  });
+  return sortAndLimitFieldDisplays(values, options.sortOrder, options.maxBars);
+}
+
+// Non-numeric and NaN values always sort last, in both directions. Array.prototype.sort is stable,
+// so ties keep their query order.
+export function sortAndLimitFieldDisplays(
+  values: FieldDisplay[],
+  sortOrder: Options['sortOrder'] | undefined,
+  maxBars: number | undefined
+): FieldDisplay[] {
+  let result = values;
+
+  if (sortOrder === 'asc' || sortOrder === 'desc') {
+    const direction = sortOrder === 'asc' ? 1 : -1;
+    result = [...values].sort((a, b) => {
+      const aValid = isNumber(a.display.numeric) && !Number.isNaN(a.display.numeric);
+      const bValid = isNumber(b.display.numeric) && !Number.isNaN(b.display.numeric);
+      if (aValid && bValid) {
+        return (a.display.numeric - b.display.numeric) * direction;
+      }
+      if (aValid !== bValid) {
+        return aValid ? -1 : 1;
+      }
+      return 0;
+    });
+  }
+
+  if (maxBars !== undefined && maxBars > 0) {
+    result = result.slice(0, maxBars);
+  }
+
+  return result;
 }
 
 export function getItemSpacing(displayMode: Options['displayMode']): number {
@@ -159,14 +207,40 @@ export function calcBarSize(options: Options, orientation: VizOrientation) {
   return { minVizWidth, minVizHeight, maxVizHeight };
 }
 
-export function getLegend(options: Options, data: BarGaugePanelProps['data']) {
+export function getLegend(options: Options, data: BarGaugePanelProps['data'], displayedValues?: FieldDisplay[]) {
   const { legend } = options;
 
   if (shouldShowLegend(legend) && data && data.series.length > 0) {
-    return <BarGaugeLegend data={data.series} {...legend} />;
+    const series =
+      options.maxBars > 0 && displayedValues ? getSeriesForDisplayedValues(data.series, displayedValues) : data.series;
+    return <BarGaugeLegend data={series} {...legend} />;
   }
 
   return null;
+}
+
+// With maxBars set, the legend must only list fields that still have a bar. Each FieldDisplay keeps
+// its source frame (view) and field index (colIndex), so the frames are rebuilt from those.
+export function getSeriesForDisplayedValues(series: DataFrame[], values: FieldDisplay[]): DataFrame[] {
+  const shown = new Map<DataFrame, Set<number>>();
+
+  for (const value of values) {
+    const frame = value.view?.dataFrame;
+    if (!frame || !isNumber(value.colIndex)) {
+      continue;
+    }
+    const indexes = shown.get(frame) ?? new Set<number>();
+    indexes.add(value.colIndex);
+    shown.set(frame, indexes);
+  }
+
+  return series.flatMap((frame) => {
+    const indexes = shown.get(frame);
+    if (!indexes) {
+      return [];
+    }
+    return [{ ...frame, fields: frame.fields.filter((_, i) => indexes.has(i)) }];
+  });
 }
 
 // BarGauge sizes the shared name column/row from alignmentFactors.title, so it must reflect the
