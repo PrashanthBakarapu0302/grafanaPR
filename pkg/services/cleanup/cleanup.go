@@ -122,6 +122,26 @@ func (srv *CleanUpService) clean(ctx context.Context) {
 	ctx, cancelFn := context.WithTimeout(ctx, timeout)
 	defer cancelFn()
 
+	cleanupJobs := srv.cleanUpJobs()
+
+	logger := srv.log.FromContext(ctx)
+	logger.Debug("Starting cleanup jobs", "jobs", fmt.Sprintf("%v", cleanupJobs))
+
+	for _, j := range cleanupJobs {
+		if ctx.Err() != nil {
+			logger.Error("Cancelled cleanup job", "error", ctx.Err(), "duration", time.Since(start))
+			return
+		}
+		ctx, span := srv.tracer.Start(ctx, j.name)
+		j.fn(ctx)
+		span.End()
+	}
+
+	logger.Info("Completed cleanup jobs", "duration", time.Since(start))
+}
+
+// cleanUpJobs returns the jobs to run this pass, in order, based on the configuration.
+func (srv *CleanUpService) cleanUpJobs() []cleanUpJob {
 	cleanupJobs := []cleanUpJob{
 		{"clean up temporary files", srv.cleanUpTmpFiles},
 		{"delete expired snapshots", srv.deleteExpiredSnapshots},
@@ -147,20 +167,7 @@ func (srv *CleanUpService) clean(ctx context.Context) {
 		cleanupJobs = append(cleanupJobs, cleanUpJob{"cleanup trash alert rules", srv.cleanUpTrashAlertRules})
 	}
 
-	logger := srv.log.FromContext(ctx)
-	logger.Debug("Starting cleanup jobs", "jobs", fmt.Sprintf("%v", cleanupJobs))
-
-	for _, j := range cleanupJobs {
-		if ctx.Err() != nil {
-			logger.Error("Cancelled cleanup job", "error", ctx.Err(), "duration", time.Since(start))
-			return
-		}
-		ctx, span := srv.tracer.Start(ctx, j.name)
-		j.fn(ctx)
-		span.End()
-	}
-
-	logger.Info("Completed cleanup jobs", "duration", time.Since(start))
+	return cleanupJobs
 }
 
 func (srv *CleanUpService) cleanUpOldAnnotations(ctx context.Context) {
