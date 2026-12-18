@@ -44,6 +44,8 @@ composableKinds: PanelCfg: {
 					minVizWidth:   uint32 | *8
 					minVizHeight:  uint32 | *16
 					maxVizHeight:  uint32 | *300
+					sortOrder:     "none" | "asc" | "desc" | *"none"
+					maxBars:       uint32 | *0
 				} @cuetsy(kind="interface")
 			}
 		}]
