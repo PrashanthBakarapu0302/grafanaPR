@@ -21,6 +21,7 @@ import configFromDataDark from './images/dark/configFromData.svg';
 import convertFieldTypeDark from './images/dark/convertFieldType.svg';
 import extractFieldsDark from './images/dark/extractFields.svg';
 import fieldLookupDark from './images/dark/fieldLookup.svg';
+import fillMissingValuesDark from './images/dark/fillMissingValues.svg';
 import filterByRefIdDark from './images/dark/filterByRefId.svg';
 import filterByValueDark from './images/dark/filterByValue.svg';
 import filterFieldsByNameDark from './images/dark/filterFieldsByName.svg';
@@ -56,6 +57,7 @@ import configFromDataLight from './images/light/configFromData.svg';
 import convertFieldTypeLight from './images/light/convertFieldType.svg';
 import extractFieldsLight from './images/light/extractFields.svg';
 import fieldLookupLight from './images/light/fieldLookup.svg';
+import fillMissingValuesLight from './images/light/fillMissingValues.svg';
 import filterByRefIdLight from './images/light/filterByRefId.svg';
 import filterByValueLight from './images/light/filterByValue.svg';
 import filterFieldsByNameLight from './images/light/filterFieldsByName.svg';
@@ -678,6 +680,27 @@ export const getStandardTransformers = (): TransformerRegistryItem[] => {
       ]),
       imageDark: groupToNestedTableDark,
       imageLight: groupToNestedTableLight,
+    }),
+    makeRegistryItemFromTransformer(standardTransformers.fillMissingValuesTransformer, {
+      id: DataTransformerID.fillMissingValues,
+      editor: lazy(() =>
+        import('./editors/FillMissingValuesTransformerEditor').then((m) => ({
+          default: m.FillMissingValuesTransformerEditor,
+        }))
+      ),
+      name: t('transformers.fill-missing-values-transformer-editor.name.fill-missing-values', 'Fill missing values'),
+      description: t(
+        'transformers.fill-missing-values-transformer-editor.description.replace-null-values',
+        'Replace null values with a constant, zero, or the previous or next known value.'
+      ),
+      isApplicableDescription: t(
+        'transformers.fill-missing-values-transformer-editor.is-applicable-description',
+        'The Fill missing values transformation requires at least one null value in the data. No null values were found.'
+      ),
+      categories: new Set([TransformerCategory.Reformat]),
+      tags: new Set([t('transformers.fill-missing-values-transformer-editor.tags.null-gap', 'Null')]),
+      imageDark: fillMissingValuesDark,
+      imageLight: fillMissingValuesLight,
     }),
     ...(config.featureToggles.smoothingTransformation
       ? [
