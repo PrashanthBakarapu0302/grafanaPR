@@ -90,11 +90,38 @@ type GetDashboardSnapshotQuery struct {
 
 type DashboardSnapshotsList []*DashboardSnapshotDTO
 
+// Sort values accepted by the legacy snapshot list. The empty value keeps the default order (id ascending).
+const (
+	SnapshotSortDefault     = ""
+	SnapshotSortCreatedDesc = "created-desc"
+	SnapshotSortCreatedAsc  = "created-asc"
+	SnapshotSortNameAsc     = "name-asc"
+	SnapshotSortNameDesc    = "name-desc"
+	SnapshotSortExpiresAsc  = "expires-asc"
+)
+
+// IsValidSnapshotSort reports whether sort is one of the SnapshotSort* values.
+func IsValidSnapshotSort(sort string) bool {
+	switch sort {
+	case SnapshotSortDefault, SnapshotSortCreatedDesc, SnapshotSortCreatedAsc,
+		SnapshotSortNameAsc, SnapshotSortNameDesc, SnapshotSortExpiresAsc:
+		return true
+	}
+	return false
+}
+
 type GetDashboardSnapshotsQuery struct {
 	Name         string
 	Limit        int
+	// Page is 1-based; values below 1 are treated as 1. Only applied when Limit > 0.
+	Page         int
+	// Sort is one of the SnapshotSort* values; the empty value means id ascending.
+	Sort         string
 	OrgID        int64
 	SignedInUser identity.Requester
+
+	// Total is set by the store to the number of snapshots visible to the caller that match Name, before paging.
+	Total int64
 }
 
 type CreateExternalSnapshotResponse struct {

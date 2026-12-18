@@ -338,9 +338,32 @@ func (hs *HTTPServer) SearchDashboardSnapshots(c *contextmodel.ReqContext) respo
 		limit = 1000
 	}
 
+	page := 1
+	if rawPage := c.Query("page"); rawPage != "" {
+		parsed, err := strconv.Atoi(rawPage)
+		if err != nil || parsed < 1 {
+			return response.Error(http.StatusBadRequest, "page must be an integer greater than or equal to 1", nil)
+		}
+		page = parsed
+	}
+
+	sort := c.Query("sort")
+	switch sort {
+	case dashboardsnapshots.SnapshotSortDefault,
+		dashboardsnapshots.SnapshotSortCreatedDesc,
+		dashboardsnapshots.SnapshotSortCreatedAsc,
+		dashboardsnapshots.SnapshotSortNameAsc,
+		dashboardsnapshots.SnapshotSortNameDesc,
+		dashboardsnapshots.SnapshotSortExpiresAsc:
+	default:
+		return response.Error(http.StatusBadRequest, "sort must be one of: created-desc, created-asc, name-asc, name-desc, expires-asc", nil)
+	}
+
 	searchQuery := dashboardsnapshots.GetDashboardSnapshotsQuery{
 		Name:         query,
 		Limit:        limit,
+		Page:         page,
+		Sort:         sort,
 		OrgID:        c.GetOrgID(),
 		SignedInUser: c.SignedInUser,
 	}
@@ -357,6 +380,7 @@ func (hs *HTTPServer) SearchDashboardSnapshots(c *contextmodel.ReqContext) respo
 		if err != nil {
 			return response.Error(http.StatusInternalServerError, "Search failed", err)
 		}
+		c.Resp.Header().Set("X-Total-Count", strconv.FormatInt(searchQuery.Total, 10))
 	}
 
 	dto := make([]*dashboardsnapshots.DashboardSnapshotDTO, len(searchQueryResult))
