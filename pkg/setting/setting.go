@@ -628,6 +628,12 @@ type Cfg struct {
 
 	// Query history
 	QueryHistoryEnabled bool
+	// QueryHistoryRetentionDays deletes unstarred query history older than this many days. 0 keeps it forever.
+	QueryHistoryRetentionDays int
+	// QueryHistoryMaxRows caps query_history rows. 0 means no limit.
+	QueryHistoryMaxRows int
+	// QueryHistoryMaxStarredRows caps query_history_star rows. 0 means no limit.
+	QueryHistoryMaxStarredRows int
 
 	// Open feature settings
 	OpenFeature OpenFeatureSettings
@@ -1782,6 +1788,9 @@ func (cfg *Cfg) parseINIFile(iniFile *ini.File) error {
 
 	queryHistory := iniFile.Section("query_history")
 	cfg.QueryHistoryEnabled = queryHistory.Key("enabled").MustBool(true)
+	if err := readQueryHistorySettings(queryHistory, cfg); err != nil {
+		return err
+	}
 
 	shortLinks := iniFile.Section("short_links")
 	cfg.ShortLinkExpiration = shortLinks.Key("expire_time").MustInt(-1)

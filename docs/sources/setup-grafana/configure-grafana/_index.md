@@ -2536,7 +2536,19 @@ Configures Query history in Explore.
 
 #### `enabled`
 
-Enable or disable the Query history. Default is `enabled`.
+Enable or disable the Query history. Default is `enabled`. When disabled, the background cleanup job for query history is not scheduled.
+
+#### `retention_days`
+
+Delete query history older than this many days. Starred queries are not deleted by this setting. Default is `14`. Set to `0` to keep query history forever. Maximum is `3650`.
+
+#### `max_rows`
+
+Maximum number of rows kept in the query history table. Default is `200000`. Set to `0` for no limit.
+
+#### `max_starred_rows`
+
+Maximum number of starred query history rows kept. Default is `150000`. Set to `0` for no limit.
 
 <hr>
 
