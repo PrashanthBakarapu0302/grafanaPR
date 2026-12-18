@@ -433,6 +433,8 @@ function buildPanelData(overrideValues?: Partial<BarGaugePanelProps>): BarGaugeP
       namePlacement: BarGaugeNamePlacement.Auto,
       textMode: BigValueTextMode.Auto,
       sizing: BarGaugeSizing.Auto,
+      sortOrder: 'none' as const,
+      maxBars: 0,
       legend: {
         showLegend: false,
         placement: 'bottom' as LegendPlacement,

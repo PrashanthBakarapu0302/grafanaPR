@@ -4810,6 +4810,7 @@
       "label-manual": "Manual"
     },
     "category-bar-gauge": "Bar gauge",
+    "description-max-bars": "0 shows all bars",
     "description-max-height": "Maximum row height (horizontal orientation)",
     "description-min-height": "Minimum row height (horizontal orientation)",
     "description-min-width": "Minimum column width (vertical orientation)",
@@ -4821,6 +4822,7 @@
     },
     "name-bar-size": "Bar size",
     "name-display-mode": "Display mode",
+    "name-max-bars": "Max bars",
     "name-max-height": "Max height",
     "name-min-height": "Min height",
     "name-min-width": "Min width",
@@ -4832,6 +4834,7 @@
       "label-top": "Top"
     },
     "name-show-unfilled-area": "Show unfilled area",
+    "name-sort-order": "Sort order",
     "name-text-mode": "Text mode",
     "name-value-display": "Value display",
     "presets": {
@@ -4854,6 +4857,11 @@
       "text": "Text",
       "text-title-size": "Title size",
       "text-value-size": "Value size"
+    },
+    "sort-order-options": {
+      "label-ascending": "Ascending",
+      "label-descending": "Descending",
+      "label-none": "None"
     },
     "suggestions": {
       "basic": "Bar gauge",
