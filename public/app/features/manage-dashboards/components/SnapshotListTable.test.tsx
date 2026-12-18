@@ -145,12 +145,142 @@ describe('getSnapshots', () => {
   });
 });
 
+// Serves the legacy snapshot list, recording each request's query params and returning
+// the page from `page`. Pages are numbered from 1; X-Total-Count is the full match count.
+function mockLegacyList(pages: Record<number, object[]>, total: number) {
+  const requests: URLSearchParams[] = [];
+  server.use(
+    http.get(LEGACY_URL, ({ request }) => {
+      const params = new URL(request.url).searchParams;
+      requests.push(params);
+      const page = Number(params.get('page') ?? '1');
+      return HttpResponse.json(pages[page] ?? [], { headers: { 'X-Total-Count': String(total) } });
+    })
+  );
+  return requests;
+}
+
+const legacyPageOne = [
+  { name: 'Legacy A', key: 'key-a', external: false },
+  { name: 'Legacy B', key: 'key-b', external: false },
+];
+const legacyPageTwo = [{ name: 'Legacy C', key: 'key-c', external: false }];
+
+describe('legacy getSnapshots paging', () => {
+  beforeEach(() => {
+    configureStore();
+    config.appUrl = 'http://snapshots.grafana.com/';
+    mockFeatureFlagClientGetBooleanValue.mockReturnValue(false);
+  });
+
+  test('sends page, limit, sort and wrapped query, and reads X-Total-Count into the next token', async () => {
+    const requests = mockLegacyList({ 1: legacyPageOne }, 3);
+
+    const result = await getSnapshots({ sort: 'name-asc', query: 'Leg', limit: 2 });
+
+    expect(requests[0].get('page')).toBe('1');
+    expect(requests[0].get('limit')).toBe('2');
+    expect(requests[0].get('sort')).toBe('name-asc');
+    expect(requests[0].get('query')).toBe('%Leg%');
+    // 2 of 3 loaded, so there is a next page
+    expect(result.continueToken).toBe('2');
+  });
+
+  test('omits unset sort and query from the request', async () => {
+    const requests = mockLegacyList({ 1: legacyPageOne }, 2);
+
+    const result = await getSnapshots();
+
+    expect(requests[0].has('sort')).toBe(false);
+    expect(requests[0].has('query')).toBe(false);
+    expect(result.continueToken).toBeUndefined();
+  });
+
+  test('requests the next page number from the continue token', async () => {
+    const requests = mockLegacyList({ 2: legacyPageTwo }, 3);
+
+    await getSnapshots({ continue: '2' });
+
+    expect(requests[0].get('page')).toBe('2');
+  });
+});
+
 describe('SnapshotListTable', () => {
   beforeEach(() => {
     config.appUrl = 'http://snapshots.grafana.com/';
     mockFeatureFlagClientGetBooleanValue.mockReturnValue(false);
     mockContextSrv.hasPermission.mockReturnValue(true);
     mockContextSrv.hasPermissionInMetadata.mockReturnValue(true);
+  });
+
+  test('appends the next legacy page on Show more', async () => {
+    const requests = mockLegacyList({ 1: legacyPageOne, 2: legacyPageTwo }, 3);
+
+    const { user } = render(<SnapshotListTable />);
+
+    await waitFor(() => expect(screen.getByText('Legacy A')).toBeInTheDocument());
+    await user.click(screen.getByRole('button', { name: 'Show more snapshots' }));
+
+    await waitFor(() => expect(screen.getByText('Legacy C')).toBeInTheDocument());
+    expect(screen.getByText('Legacy A')).toBeInTheDocument();
+    expect(requests.map((p) => p.get('page'))).toEqual(['1', '2']);
+  });
+
+  test('resets to page 1 with the new sort when the sort changes', async () => {
+    const requests = mockLegacyList({ 1: legacyPageOne, 2: legacyPageTwo }, 3);
+
+    const { user } = render(<SnapshotListTable />);
+    await waitFor(() => expect(screen.getByText('Legacy A')).toBeInTheDocument());
+
+    await user.click(screen.getByRole('combobox', { name: 'Sort snapshots' }));
+    await user.click(await screen.findByText('Name Z-A'));
+
+    await waitFor(() => expect(requests.at(-1)?.get('sort')).toBe('name-desc'));
+    expect(requests.at(-1)?.get('page')).toBe('1');
+  });
+
+  test('sends the debounced search as a wrapped query and resets to page 1', async () => {
+    const requests = mockLegacyList({ 1: legacyPageOne }, 2);
+
+    const { user } = render(<SnapshotListTable />);
+    await waitFor(() => expect(screen.getByText('Legacy A')).toBeInTheDocument());
+
+    await user.type(screen.getByRole('searchbox', { name: 'Search snapshots' }), 'Leg');
+
+    await waitFor(() => expect(requests.at(-1)?.get('query')).toBe('%Leg%'));
+    expect(requests.at(-1)?.get('page')).toBe('1');
+  });
+
+  test('shows the no-match state when a search returns nothing', async () => {
+    mockLegacyList({ 1: [] }, 0);
+
+    const { user } = render(<SnapshotListTable />);
+    await waitFor(() => expect(screen.getByText("You haven't created any snapshots yet")).toBeInTheDocument());
+
+    await user.type(screen.getByRole('searchbox', { name: 'Search snapshots' }), 'nothing');
+
+    await waitFor(() => expect(screen.getByText('No snapshots match your search')).toBeInTheDocument());
+    expect(screen.queryByText("You haven't created any snapshots yet")).not.toBeInTheDocument();
+  });
+
+  test('hides the search and sort controls in k8s mode', async () => {
+    mockFeatureFlagClientGetBooleanValue.mockReturnValue(true);
+    mockK8sList(k8sFirstPage, k8sSecondPage);
+
+    render(<SnapshotListTable />);
+
+    await waitFor(() => expect(screen.getByText('K8s Snap 1')).toBeInTheDocument());
+    expect(screen.queryByRole('searchbox', { name: 'Search snapshots' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('combobox', { name: 'Sort snapshots' })).not.toBeInTheDocument();
+  });
+
+  test('does not render Load More on the legacy path', async () => {
+    server.use(http.get(LEGACY_URL, () => HttpResponse.json(legacyResponse)));
+
+    render(<SnapshotListTable />);
+
+    await waitFor(() => expect(screen.getByText('Snap 1')).toBeInTheDocument());
+    expect(screen.queryByRole('button', { name: 'Show more snapshots' })).not.toBeInTheDocument();
   });
 
   test('does not render Load More on the legacy path', async () => {

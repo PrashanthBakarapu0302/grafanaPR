@@ -1,3 +1,5 @@
+import { lastValueFrom } from 'rxjs';
+
 import { getBackendSrv } from '@grafana/runtime';
 import { FlagKeys, getFeatureFlagClient } from '@grafana/runtime/internal';
 import { dashboardAPIv0alpha1 } from 'app/api/clients/dashboard/v0alpha1';
@@ -20,7 +22,14 @@ export interface SnapshotListPage {
 
 export interface SnapshotListOptions {
   continue?: string;
+  query?: string;
+  sort?: SnapshotSort;
+  limit?: number;
 }
+
+export type SnapshotSort = 'created-desc' | 'created-asc' | 'name-asc' | 'name-desc' | 'expires-asc';
+
+const LEGACY_SNAPSHOT_PAGE_SIZE = 1000;
 
 export interface SnapshotSharingOptions {
   externalEnabled: boolean;
@@ -52,9 +61,26 @@ export interface DashboardSnapshotSrv {
 
 const legacyDashboardSnapshotSrv: DashboardSnapshotSrv = {
   create: (cmd: SnapshotCreateCommand) => getBackendSrv().post<SnapshotCreateResponse>('/api/snapshots', cmd),
-  getSnapshots: async () => {
-    const items = await getBackendSrv().get<Snapshot[]>('/api/dashboard/snapshots');
-    return { items, continueToken: undefined };
+  getSnapshots: async (opts?: SnapshotListOptions) => {
+    const limit = opts?.limit ?? LEGACY_SNAPSHOT_PAGE_SIZE;
+    // The legacy API pages by number, so the continue token is the next page number.
+    const page = opts?.continue ? Number(opts.continue) : 1;
+    // Unset options are left out of the URL: the request serializer would send them as empty values.
+    const params: Record<string, string | number> = { page, limit };
+    if (opts?.sort) {
+      params.sort = opts.sort;
+    }
+    if (opts?.query) {
+      params.query = `%${opts.query}%`;
+    }
+    const response = await lastValueFrom(
+      getBackendSrv().fetch<Snapshot[]>({ method: 'GET', url: '/api/dashboard/snapshots', params })
+    );
+    const items = response.data;
+    const total = Number(response.headers.get('X-Total-Count'));
+    const loaded = page * limit;
+    const hasMore = items.length === limit && loaded < total;
+    return { items, continueToken: hasMore ? String(page + 1) : undefined };
   },
   getSharingOptions: () => getBackendSrv().get<SnapshotSharingOptions>('/api/snapshot/shared-options'),
   deleteSnapshot: (key: string) => getBackendSrv().delete('/api/snapshots/' + key),
