@@ -725,6 +725,33 @@ Use this transformation to construct a matrix by specifying fields from your que
       },
     ],
   },
+  fillMissingValues: {
+    name: 'Fill missing values',
+    getHelperDocs: function () {
+      return `
+Use this transformation to replace \`null\` values in your data, such as gaps in a sparse time series, before the data is shown in a Stat, Table, or Bar gauge panel. You can fill gaps with a constant value, with zero, or with the previous or next known value.
+
+Below is an example illustrating the impact of the **Fill missing values** transformation with the mode set to **Previous**. The Temperature series has gaps (\`null\`) that are filled with the last known value:
+
+| Time                | Metric      | Value (before) | Value (after) |
+| ------------------- | ----------- | -------------- | ------------- |
+| 2020-07-07 09:30:00 | Temperature | 19             | 19            |
+| 2020-07-07 09:31:00 | Temperature | null           | 19            |
+| 2020-07-07 09:32:00 | Temperature | null           | 19            |
+| 2020-07-07 09:33:00 | Temperature | 22             | 22            |
+| 2020-07-07 09:34:00 | Temperature | null           | 22            |
+
+The available modes are:
+
+- **Value**: replaces each \`null\` with the value you enter (default \`0\`).
+- **Zero**: replaces each \`null\` with \`0\`. Only numeric fields are changed.
+- **Previous**: carries the last non-null value forward. Leading \`null\` values stay \`null\`.
+- **Next**: carries the next non-null value backward. Trailing \`null\` values stay \`null\`.
+
+Use the **Fields** option to limit the transformation to specific fields. If you leave it empty, every field except the time field is filled. The time field is never changed.
+  `;
+    },
+  },
   heatmap: {
     name: 'Create heatmap',
     getHelperDocs: function () {
