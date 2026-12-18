@@ -6,8 +6,27 @@ import { Trans, t } from '@grafana/i18n';
 import { Button, Field, IconButton, Input, Select, useStyles2 } from '@grafana/ui';
 import { MatcherOperator } from 'app/plugins/datasource/alertmanager/types';
 
-import { type SilenceFormFields } from '../../types/silence-form';
+import { type MatcherFieldValue, type SilenceFormFields } from '../../types/silence-form';
 import { matcherFieldOptions } from '../../utils/alertmanager';
+
+import { findDuplicateMatchers, validateMatcherRegex } from './silenceValidation';
+
+/** Per-row check of a matcher value: an invalid regex, or a repeat of an earlier matcher. */
+function validateMatcherValue(matchers: MatcherFieldValue[], index: number, value: string): string | undefined {
+  const row = matchers[index];
+  if (row) {
+    const regexError = validateMatcherRegex({ ...row, value });
+    if (regexError) {
+      return regexError;
+    }
+  }
+
+  if (findDuplicateMatchers(matchers).includes(index)) {
+    return t('alerting.matchers-field.message.duplicate', 'Duplicate matcher');
+  }
+
+  return undefined;
+}
 
 interface Props {
   className?: string;
@@ -93,6 +112,7 @@ const MatchersField = ({ className, scopedToRule }: Props) => {
                           value: required,
                           message: t('alerting.matchers-field.message.required', 'Required.'),
                         },
+                        validate: (value, formValues) => validateMatcherValue(formValues.matchers, index, value),
                       })}
                       defaultValue={matcher.value}
                       placeholder={t('alerting.matchers-field.placeholder-value', 'value')}

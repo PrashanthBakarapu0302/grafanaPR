@@ -46,8 +46,10 @@ import { AlertmanagerPageWrapper } from '../AlertingPageWrapper';
 import { GrafanaAlertmanagerWarning } from '../GrafanaAlertmanagerWarning';
 
 import MatchersField from './MatchersField';
+import { SilenceDurationPresets } from './SilenceDurationPresets';
 import { SilencePeriod } from './SilencePeriod';
 import { SilencedInstancesPreview } from './SilencedInstancesPreview';
+import { isLongSilence, validateComment, validateDuration } from './silenceValidation';
 import { getDefaultSilenceFormValues, getFormFieldsForSilence } from './utils';
 
 /**
@@ -160,6 +162,7 @@ export const SilencesEditor = ({
   const { register, handleSubmit, formState, watch, setValue, clearErrors, getValues } = formAPI;
 
   const [duration, startsAt, endsAt, matchers] = watch(['duration', 'startsAt', 'endsAt', 'matchers']);
+  const showLongSilenceWarning = isLongSilence(duration);
 
   /** Default action taken after creation or cancellation, if corresponding method is not defined */
   const defaultHandler = () => {
@@ -245,25 +248,22 @@ export const SilencesEditor = ({
         <FieldSet className={styles.formContainer}>
           <div className={styles.silencePeriod}>
             <SilencePeriod />
-            <Field
-              noMargin
-              label={t('alerting.silences-editor.label-duration', 'Duration')}
-              invalid={!!formState.errors.duration}
-              error={
-                formState.errors.duration &&
-                (formState.errors.duration.type === 'required' ? 'Required field' : formState.errors.duration.message)
-              }
-            >
-              <Input
-                {...register('duration', {
-                  validate: (value) =>
-                    Object.keys(parseDuration(value)).length === 0
-                      ? 'Invalid duration. Valid example: 1d 4h (Available units: y, M, w, d, h, m, s)'
-                      : undefined,
-                })}
-                id="duration"
-              />
-            </Field>
+            <Stack direction="column" gap={1}>
+              <SilenceDurationPresets />
+              <Field
+                noMargin
+                label={t('alerting.silences-editor.label-duration', 'Duration')}
+                invalid={!!formState.errors.duration}
+                error={formState.errors.duration?.message}
+              >
+                <Input
+                  {...register('duration', {
+                    validate: validateDuration,
+                  })}
+                  id="duration"
+                />
+              </Field>
+            </Stack>
           </div>
 
           {ruleUid && (silencedRule || silencedRuleUnavailable) && (
@@ -298,7 +298,7 @@ export const SilencesEditor = ({
             >
               <TextArea
                 {...register('comment', {
-                  required: { value: true, message: t('alerting.silences-editor.message.required', 'Required.') },
+                  validate: validateComment,
                 })}
                 rows={5}
                 placeholder={t(
@@ -337,6 +337,14 @@ export const SilencesEditor = ({
             />
           )}
         </FieldSet>
+        {showLongSilenceWarning && (
+          <Box marginBottom={2}>
+            <Alert
+              severity="warning"
+              title={t('alerting.silences-editor.long-silence-warning', 'This silence will last more than 30 days')}
+            />
+          </Box>
+        )}
         <Stack gap={1}>
           {isLoading && (
             <Button disabled={true} icon="spinner" variant="primary">
