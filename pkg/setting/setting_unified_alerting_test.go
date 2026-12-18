@@ -706,3 +706,61 @@ func TestReadMaxTrackedSeries(t *testing.T) {
 		})
 	}
 }
+
+func TestReadRuleLimits(t *testing.T) {
+	testCases := []struct {
+		desc        string
+		key         string
+		value       string
+		expectedErr string
+	}{
+		{desc: "rejects negative max_labels_per_rule", key: "max_labels_per_rule", value: "-1", expectedErr: "max_labels_per_rule"},
+		{desc: "rejects negative max_annotations_per_rule", key: "max_annotations_per_rule", value: "-1", expectedErr: "max_annotations_per_rule"},
+		{desc: "rejects negative max_annotation_value_length", key: "max_annotation_value_length", value: "-1", expectedErr: "max_annotation_value_length"},
+	}
+
+	for _, tc := range testCases {
+		t.Run(tc.desc, func(t *testing.T) {
+			f := ini.Empty()
+			section, err := f.NewSection("unified_alerting")
+			require.NoError(t, err)
+			_, err = section.NewKey(tc.key, tc.value)
+			require.NoError(t, err)
+
+			cfg := NewCfg()
+			err = cfg.ReadUnifiedAlertingSettings(f)
+			require.ErrorContains(t, err, tc.expectedErr)
+		})
+	}
+
+	t.Run("defaults are unlimited and group enforcement is off", func(t *testing.T) {
+		cfg := NewCfg()
+		require.NoError(t, cfg.ReadUnifiedAlertingSettings(ini.Empty()))
+		require.Equal(t, int64(0), cfg.UnifiedAlerting.MaxLabelsPerRule)
+		require.Equal(t, int64(0), cfg.UnifiedAlerting.MaxAnnotationsPerRule)
+		require.Equal(t, int64(0), cfg.UnifiedAlerting.MaxAnnotationValueLength)
+		require.False(t, cfg.UnifiedAlerting.EnforceRulesPerRuleGroupLimit)
+	})
+
+	t.Run("reads configured values", func(t *testing.T) {
+		f := ini.Empty()
+		section, err := f.NewSection("unified_alerting")
+		require.NoError(t, err)
+		for k, v := range map[string]string{
+			"max_labels_per_rule":                "10",
+			"max_annotations_per_rule":           "5",
+			"max_annotation_value_length":        "100",
+			"enforce_rules_per_rule_group_limit": "true",
+		} {
+			_, err = section.NewKey(k, v)
+			require.NoError(t, err)
+		}
+
+		cfg := NewCfg()
+		require.NoError(t, cfg.ReadUnifiedAlertingSettings(f))
+		require.Equal(t, int64(10), cfg.UnifiedAlerting.MaxLabelsPerRule)
+		require.Equal(t, int64(5), cfg.UnifiedAlerting.MaxAnnotationsPerRule)
+		require.Equal(t, int64(100), cfg.UnifiedAlerting.MaxAnnotationValueLength)
+		require.True(t, cfg.UnifiedAlerting.EnforceRulesPerRuleGroupLimit)
+	})
+}
