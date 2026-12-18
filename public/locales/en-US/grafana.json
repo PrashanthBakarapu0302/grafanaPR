@@ -17413,6 +17413,13 @@
       "loading": "Loading more snapshots…"
     },
     "name-column-header": "Name",
+    "no-match": {
+      "message": "No snapshots match your search"
+    },
+    "search": {
+      "label": "Search snapshots",
+      "placeholder": "Search snapshots"
+    },
     "share": {
       "cancel-button": "Cancel",
       "copy-link-button": "Copy link",
@@ -17435,6 +17442,15 @@
     },
     "share-panel": {
       "info-alert": "A Grafana panel snapshot publicly shares a panel while removing sensitive data such as queries and panel links, leaving only visible metrics and series names. Anyone with the link can access the snapshot."
+    },
+    "sort": {
+      "expires-soonest": "Expires soonest",
+      "label": "Sort snapshots",
+      "name-asc": "Name A-Z",
+      "name-desc": "Name Z-A",
+      "newest": "Newest",
+      "oldest": "Oldest",
+      "placeholder": "Newest"
     },
     "url-column-header": "Snapshot url",
     "view-button": "View"
