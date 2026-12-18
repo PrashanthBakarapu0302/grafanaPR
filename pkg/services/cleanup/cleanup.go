@@ -128,10 +128,16 @@ func (srv *CleanUpService) clean(ctx context.Context) {
 		{"delete expired images", srv.deleteExpiredImages},
 		{"cleanup old annotations", srv.cleanUpOldAnnotations},
 		{"expire old user invites", srv.expireOldUserInvites},
-		{"delete stale query history", srv.deleteStaleQueryHistory},
-		{"expire old email verifications", srv.expireOldVerifications},
-		{"cleanup stale LBAC rules", srv.cleanupStaleLBACRules},
 	}
+
+	if srv.Cfg.QueryHistoryEnabled {
+		cleanupJobs = append(cleanupJobs, cleanUpJob{"delete stale query history", srv.deleteStaleQueryHistory})
+	}
+
+	cleanupJobs = append(cleanupJobs,
+		cleanUpJob{"expire old email verifications", srv.expireOldVerifications},
+		cleanUpJob{"cleanup stale LBAC rules", srv.cleanupStaleLBACRules},
+	)
 
 	if srv.Cfg.ShortLinkExpiration > 0 {
 		cleanupJobs = append(cleanupJobs, cleanUpJob{"delete stale short URLs", srv.deleteStaleShortURLs})
@@ -441,32 +447,34 @@ func (srv *CleanUpService) deleteStaleShortURLs(ctx context.Context) {
 
 func (srv *CleanUpService) deleteStaleQueryHistory(ctx context.Context) {
 	logger := srv.log.FromContext(ctx)
-	// Delete query history from 14+ days ago with exception of starred queries
-	maxQueryHistoryLifetime := time.Hour * 24 * 14
-	olderThan := time.Now().Add(-maxQueryHistoryLifetime).Unix()
-	rowsCount, err := srv.QueryHistoryService.DeleteStaleQueriesInQueryHistory(ctx, olderThan)
-	if err != nil {
-		logger.Error("Problem deleting stale query history", "error", err.Error())
-	} else {
-		logger.Debug("Deleted stale query history", "rows affected", rowsCount)
+
+	// A retention of 0 keeps query history forever; errors in one step do not stop the others.
+	if retentionDays := srv.Cfg.QueryHistoryRetentionDays; retentionDays > 0 {
+		olderThan := time.Now().Add(-time.Hour * 24 * time.Duration(retentionDays)).Unix()
+		rowsCount, err := srv.QueryHistoryService.DeleteStaleQueriesInQueryHistory(ctx, olderThan)
+		if err != nil {
+			logger.Error("Problem deleting stale query history", "error", err.Error())
+		} else {
+			logger.Debug("Deleted stale query history", "rows affected", rowsCount)
+		}
 	}
 
-	// Enforce 200k limit for query_history table
-	queryHistoryLimit := 200000
-	rowsCount, err = srv.QueryHistoryService.EnforceRowLimitInQueryHistory(ctx, queryHistoryLimit, false)
-	if err != nil {
-		logger.Error("Problem with enforcing row limit for query_history", "error", err.Error())
-	} else {
-		logger.Debug("Enforced row limit for query_history", "rows affected", rowsCount)
+	if maxRows := srv.Cfg.QueryHistoryMaxRows; maxRows > 0 {
+		rowsCount, err := srv.QueryHistoryService.EnforceRowLimitInQueryHistory(ctx, maxRows, false)
+		if err != nil {
+			logger.Error("Problem with enforcing row limit for query_history", "error", err.Error())
+		} else {
+			logger.Debug("Enforced row limit for query_history", "rows affected", rowsCount)
+		}
 	}
 
-	// Enforce 150k limit for query_history_star table
-	queryHistoryStarLimit := 150000
-	rowsCount, err = srv.QueryHistoryService.EnforceRowLimitInQueryHistory(ctx, queryHistoryStarLimit, true)
-	if err != nil {
-		logger.Error("Problem with enforcing row limit for query_history_star", "error", err.Error())
-	} else {
-		logger.Debug("Enforced row limit for query_history_star", "rows affected", rowsCount)
+	if maxStarredRows := srv.Cfg.QueryHistoryMaxStarredRows; maxStarredRows > 0 {
+		rowsCount, err := srv.QueryHistoryService.EnforceRowLimitInQueryHistory(ctx, maxStarredRows, true)
+		if err != nil {
+			logger.Error("Problem with enforcing row limit for query_history_star", "error", err.Error())
+		} else {
+			logger.Debug("Enforced row limit for query_history_star", "rows affected", rowsCount)
+		}
 	}
 }
 
