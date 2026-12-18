@@ -163,6 +163,97 @@ Status codes:
 - **401** – Unauthorized
 - **500** – Internal error
 
+## Query history stats
+
+`GET /api/query-history/stats`
+
+Returns a summary of the query history of the signed-in user in the current organization: the total number of entries, how many are starred, the oldest and newest creation times, and the number of entries per data source. Entries of other users are never included.
+
+Query parameters:
+
+- **from/to** - Limits the stats to a time range. The time can be either epoch timestamps in milliseconds or relative using Grafana time units. For example, now-5m.
+
+**Example request**:
+
+```http
+GET /api/query-history/stats?from=now-7d&to=now HTTP/1.1
+Accept: application/json
+Authorization: Bearer <SERVICE_ACCOUNT_TOKEN>
+```
+
+**Example response**:
+
+```http
+HTTP/1.1 200
+Content-Type: application/json
+{
+  "result": {
+    "total": 3,
+    "starred": 1,
+    "oldestCreatedAt": 1643630700,
+    "newestCreatedAt": 1643630762,
+    "byDatasource": [
+      { "datasourceUid": "PE1C5CBDA0504A6A3", "count": 2 },
+      { "datasourceUid": "FG1C1CBDA0504A6EL", "count": 1 }
+    ]
+  }
+}
+```
+
+`byDatasource` is sorted by `count` descending, then by `datasourceUid` ascending. When the history is empty, the values are `0` and `byDatasource` is an empty array.
+
+Status codes:
+
+- **200** – OK
+- **401** – Unauthorized
+- **500** – Internal error
+
+## Bulk delete query history
+
+`POST /api/query-history/bulk-delete`
+
+Deletes the query history entries of the signed-in user that match all of the given filters, together with their star and details rows, in one operation. Entries of other users are never deleted, even if a uid matches.
+
+The request must contain at least one of `uids`, `datasourceUids` or `olderThan`. Requests without any filter are rejected, so the endpoint never deletes the whole history by accident. When more than one filter is given, they are combined with AND.
+
+JSON body schema:
+
+- **uids** – List of query history uids to delete. Maximum 1000 items. Each uid must be a valid short uid.
+- **datasourceUids** – Delete entries that were run against these data sources.
+- **olderThan** – Delete entries created at or before this Unix timestamp in seconds. Must be greater than `0` to apply.
+- **keepStarred** – When `true`, starred entries are skipped. Defaults to `false`.
+
+**Example request**:
+
+```http
+POST /api/query-history/bulk-delete HTTP/1.1
+Accept: application/json
+Content-Type: application/json
+Authorization: Bearer <SERVICE_ACCOUNT_TOKEN>
+{
+  "datasourceUids": ["PE1C5CBDA0504A6A3"],
+  "olderThan": 1643630762,
+  "keepStarred": true
+}
+```
+
+**Example response**:
+
+```http
+HTTP/1.1 200
+Content-Type: application/json
+{
+  "deleted": 12
+}
+```
+
+Status codes:
+
+- **200** – OK
+- **400** – Bad request: invalid JSON, no filter given, more than 1000 uids, or an invalid uid
+- **401** – Unauthorized
+- **500** – Internal error
+
 ## Delete query from Query history by UID
 
 `DELETE /api/query-history/:uid`

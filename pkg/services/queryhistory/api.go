@@ -22,8 +22,13 @@ func (s *QueryHistoryService) registerAPIEndpoints() {
 		entities.Post("/star/:uid", middleware.ReqSignedIn, routing.Wrap(s.permissionsMiddleware(s.starHandler, "Failed to star query history")))
 		entities.Delete("/star/:uid", middleware.ReqSignedIn, routing.Wrap(s.permissionsMiddleware(s.unstarHandler, "Failed to unstar query history")))
 		entities.Patch("/:uid", middleware.ReqSignedIn, routing.Wrap(s.permissionsMiddleware(s.patchCommentHandler, "Failed to update comment of query in query history")))
+		entities.Get("/stats", middleware.ReqSignedIn, routing.Wrap(s.permissionsMiddleware(s.statsHandler, "Failed to get query history stats")))
+		entities.Post("/bulk-delete", middleware.ReqSignedIn, routing.Wrap(s.permissionsMiddleware(s.bulkDeleteHandler, "Failed to bulk delete query history")))
 	})
 }
+
+// maxBulkDeleteUIDs caps the number of uids in one bulk delete request
+const maxBulkDeleteUIDs = 1000
 
 type CallbackHandler func(c *contextmodel.ReqContext) response.Response
 
@@ -200,6 +205,78 @@ func (s *QueryHistoryService) unstarHandler(c *contextmodel.ReqContext) response
 	return response.JSON(http.StatusOK, QueryHistoryResponse{Result: query})
 }
 
+// swagger:route GET /query-history/stats query_history getQueryHistoryStats
+//
+// Query history stats.
+//
+// Returns the number of query history entries of the signed-in user, how many are starred,
+// the oldest and newest creation times and the count per data source.
+// Use the `from` and `to` query parameters to limit the stats to a time range.
+//
+// Responses:
+// 200: getQueryHistoryStatsResponse
+// 401: unauthorisedError
+// 500: internalServerError
+func (s *QueryHistoryService) statsHandler(c *contextmodel.ReqContext) response.Response {
+	timeRange := gtime.NewTimeRange(c.Query("from"), c.Query("to"))
+
+	query := QueryHistoryStatsQuery{
+		From: timeRange.GetFromAsSecondsEpoch(),
+		To:   timeRange.GetToAsSecondsEpoch(),
+	}
+	if query.To <= 0 {
+		query.To = s.now().Unix()
+	}
+
+	stats, err := s.StatsQueryHistory(c.Req.Context(), c.SignedInUser, query)
+	if err != nil {
+		return response.Error(http.StatusInternalServerError, "Failed to get query history stats", err)
+	}
+
+	return response.JSON(http.StatusOK, QueryHistoryStatsResponse{Result: stats})
+}
+
+// swagger:route POST /query-history/bulk-delete query_history bulkDeleteQueries
+//
+// Bulk delete queries in query history.
+//
+// Deletes the query history entries of the signed-in user that match all the given filters.
+// At least one of `uids`, `datasourceUids` or `olderThan` is required. Filters are combined with AND.
+// Starred entries are deleted too unless `keepStarred` is true. This operation cannot be reverted.
+//
+// Responses:
+// 200: getQueryHistoryBulkDeleteResponse
+// 400: badRequestError
+// 401: unauthorisedError
+// 500: internalServerError
+func (s *QueryHistoryService) bulkDeleteHandler(c *contextmodel.ReqContext) response.Response {
+	cmd := BulkDeleteQueryHistoryCommand{}
+	if err := web.Bind(c.Req, &cmd); err != nil {
+		return response.Error(http.StatusBadRequest, "bad request data", err)
+	}
+
+	if len(cmd.UIDs) == 0 && len(cmd.DatasourceUIDs) == 0 && cmd.OlderThan <= 0 {
+		return response.Error(http.StatusBadRequest, "at least one filter is required: uids, datasourceUids or olderThan", nil)
+	}
+
+	if len(cmd.UIDs) > maxBulkDeleteUIDs {
+		return response.Error(http.StatusBadRequest, "too many uids, the maximum is 1000", nil)
+	}
+
+	for _, uid := range cmd.UIDs {
+		if uid == "" || !util.IsValidShortUID(uid) {
+			return response.Error(http.StatusBadRequest, "invalid query history uid", nil)
+		}
+	}
+
+	deleted, err := s.BulkDeleteQueryHistory(c.Req.Context(), c.SignedInUser, cmd)
+	if err != nil {
+		return response.Error(http.StatusInternalServerError, "Failed to bulk delete query history", err)
+	}
+
+	return response.JSON(http.StatusOK, BulkDeleteQueryHistoryResponse{Deleted: deleted})
+}
+
 // swagger:parameters starQuery patchQueryComment deleteQuery unstarQuery
 type QueryHistoryByUID struct {
 	// in:path
@@ -246,6 +323,25 @@ type SearchQueriesParams struct {
 	To int64 `json:"to"`
 }
 
+// swagger:parameters bulkDeleteQueries
+type BulkDeleteQueriesParams struct {
+	// in:body
+	// required:true
+	Body BulkDeleteQueryHistoryCommand `json:"body"`
+}
+
+// swagger:parameters getQueryHistoryStats
+type GetQueryHistoryStatsParams struct {
+	// From range for the query history stats
+	// in:query
+	// required: false
+	From int64 `json:"from"`
+	// To range for the query history stats
+	// in:query
+	// required: false
+	To int64 `json:"to"`
+}
+
 // swagger:parameters createQuery
 type CreateQueryParams struct {
 	// in:body
@@ -276,4 +372,16 @@ type GetQueryHistoryResponse struct {
 type GetQueryHistoryDeleteQueryResponse struct {
 	// in: body
 	Body QueryHistoryDeleteQueryResponse `json:"body"`
+}
+
+//swagger:response getQueryHistoryStatsResponse
+type GetQueryHistoryStatsResponse struct {
+	// in: body
+	Body QueryHistoryStatsResponse `json:"body"`
+}
+
+//swagger:response getQueryHistoryBulkDeleteResponse
+type GetQueryHistoryBulkDeleteResponse struct {
+	// in: body
+	Body BulkDeleteQueryHistoryResponse `json:"body"`
 }

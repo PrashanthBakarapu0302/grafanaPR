@@ -1741,3 +1741,35 @@ func TestRulerWritesAreGatedByRuleValidator(t *testing.T) {
 		require.Equal(t, rejection.Details, body.Details)
 	})
 }
+
+func TestCheckGroupLimits(t *testing.T) {
+	group := func(n int) apimodels.PostableRuleGroupConfig {
+		rules := make([]apimodels.PostableExtendedRuleNode, n)
+		return apimodels.PostableRuleGroupConfig{Name: "group", Rules: rules}
+	}
+
+	t.Run("enforced group over the limit is rejected with the count and the max", func(t *testing.T) {
+		svc := createService(fakes.NewRuleStore(t), nil)
+		svc.cfg.RulesPerRuleGroupLimit = 3
+		svc.cfg.EnforceRulesPerRuleGroupLimit = true
+
+		err := svc.checkGroupLimits(group(4))
+		require.ErrorContains(t, err, "rule group has 4 rules, max is 3")
+	})
+
+	t.Run("enforced group at the limit passes", func(t *testing.T) {
+		svc := createService(fakes.NewRuleStore(t), nil)
+		svc.cfg.RulesPerRuleGroupLimit = 3
+		svc.cfg.EnforceRulesPerRuleGroupLimit = true
+
+		require.NoError(t, svc.checkGroupLimits(group(3)))
+	})
+
+	t.Run("not enforced group over the limit only warns", func(t *testing.T) {
+		svc := createService(fakes.NewRuleStore(t), nil)
+		svc.cfg.RulesPerRuleGroupLimit = 3
+		svc.cfg.EnforceRulesPerRuleGroupLimit = false
+
+		require.NoError(t, svc.checkGroupLimits(group(4)))
+	})
+}

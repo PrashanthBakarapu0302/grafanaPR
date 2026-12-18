@@ -468,6 +468,9 @@ func (srv RulerSrv) RouteDeleteAlertRuleFromTrashByGUID(ctx *contextmodel.ReqCon
 
 func (srv RulerSrv) checkGroupLimits(group apimodels.PostableRuleGroupConfig) error {
 	if srv.cfg.RulesPerRuleGroupLimit > 0 && int64(len(group.Rules)) > srv.cfg.RulesPerRuleGroupLimit {
+		if srv.cfg.EnforceRulesPerRuleGroupLimit {
+			return fmt.Errorf("rule group has %d rules, max is %d", len(group.Rules), srv.cfg.RulesPerRuleGroupLimit)
+		}
 		srv.log.Warn("Large rule group was edited. Large groups are discouraged and may be rejected in the future.",
 			"limit", srv.cfg.RulesPerRuleGroupLimit,
 			"actual", len(group.Rules),
