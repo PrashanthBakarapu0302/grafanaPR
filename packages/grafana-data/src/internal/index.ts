@@ -93,6 +93,10 @@ export { joinByFieldTransformer, type JoinByFieldOptions } from '../transformati
 export { JoinMode } from '../transformations/transformers/joinShared';
 export { LabelsToFieldsMode, type LabelsToFieldsOptions } from '../transformations/transformers/labelsToFields';
 export { type LimitTransformerOptions } from '../transformations/transformers/limit';
+export {
+  type FillMissingValuesMode,
+  type FillMissingValuesTransformerOptions,
+} from '../transformations/transformers/fillMissingValues';
 export { type MergeTransformerOptions } from '../transformations/transformers/merge';
 export {
   reduceTransformer,
