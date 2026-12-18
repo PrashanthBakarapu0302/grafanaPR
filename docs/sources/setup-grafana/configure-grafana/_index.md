@@ -2282,6 +2282,34 @@ If a rule frequency is lower than this value, then this value is enforced.
 
 <hr>
 
+#### `max_labels_per_rule`
+
+Maximum number of labels a single alert rule or recording rule can have, checked when a rule is created or updated through the Ruler API.
+The default `0` means there's no limit. Requests that exceed the limit are rejected with HTTP 400.
+
+<hr>
+
+#### `max_annotations_per_rule`
+
+Maximum number of annotations a single alert rule or recording rule can have, checked when a rule is created or updated through the Ruler API.
+The default `0` means there's no limit. Requests that exceed the limit are rejected with HTTP 400.
+
+<hr>
+
+#### `max_annotation_value_length`
+
+Maximum length, in characters, of each annotation value on an alert rule or recording rule.
+The default `0` means there's no limit. Requests with a longer value are rejected with HTTP 400; the error names the annotation key but not its value.
+
+<hr>
+
+#### `enforce_rules_per_rule_group_limit`
+
+When `true`, a rule group that contains more rules than the `[quota]` setting `alerting_rule_group_rules` is rejected with HTTP 400 when it is saved through the Ruler API.
+When `false`, which is the default, Grafana only logs a warning for such groups.
+
+<hr>
+
 #### `rule_version_record_limit`
 
 Defines the limits for how many alert rule versions are stored in the database per alert rule.
@@ -2536,7 +2564,19 @@ Configures Query history in Explore.
 
 #### `enabled`
 
-Enable or disable the Query history. Default is `enabled`.
+Enable or disable the Query history. Default is `enabled`. When disabled, the background cleanup job for query history is not scheduled.
+
+#### `retention_days`
+
+Delete query history older than this many days. Starred queries are not deleted by this setting. Default is `14`. Set to `0` to keep query history forever. Maximum is `3650`.
+
+#### `max_rows`
+
+Maximum number of rows kept in the query history table. Default is `200000`. Set to `0` for no limit.
+
+#### `max_starred_rows`
+
+Maximum number of starred query history rows kept. Default is `150000`. Set to `0` for no limit.
 
 <hr>
 
