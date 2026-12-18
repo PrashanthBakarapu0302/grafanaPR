@@ -347,23 +347,41 @@ func (t *Tree) Func() (f *FuncNode) {
 	}
 	f = newFunc(token.pos, token.val, funcv)
 	t.expect(itemLeftParen, "func")
+	if t.peek().typ == itemRightParen {
+		t.next()
+		return
+	}
 	for {
+		t.funcArg(f)
 		switch token = t.next(); token.typ {
-		default:
-			t.backup()
-			node := t.O()
-			f.append(node)
-			if len(f.Args) == 1 && f.F.VariantReturn {
-				f.F.Return = node.Return()
-			}
-		case itemString:
-			s, err := strconv.Unquote(token.val)
-			if err != nil {
-				t.errorf("Unquoting error: %s", err)
-			}
-			f.append(newString(token.pos, token.val, s))
+		case itemComma:
 		case itemRightParen:
 			return
+		default:
+			t.unexpected(token, "arguments of "+f.Name)
+		}
+	}
+}
+
+// funcArg parses one argument of a function call and appends it to f.
+func (t *Tree) funcArg(f *FuncNode) {
+	switch token := t.peek(); token.typ {
+	case itemComma, itemRightParen:
+		t.next()
+		t.errorf("missing argument in call to %s, unexpected %s", f.Name, token)
+	case itemString:
+		t.next()
+		s, err := strconv.Unquote(token.val)
+		if err != nil {
+			t.errorf("Unquoting error: %s", err)
+		}
+		f.append(newString(token.pos, token.val, s))
+	default:
+		node := t.O()
+		f.append(node)
+		if len(f.Args) == 1 && f.F.VariantReturn {
+			// Only the first argument sets the result type of a variant function; later arguments do not.
+			f.F.Return = node.Return()
 		}
 	}
 }
