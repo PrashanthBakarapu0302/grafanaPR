@@ -18581,6 +18581,29 @@
       "select": "Select",
       "use-as": "Use as"
     },
+    "fill-missing-values-transformer-editor": {
+      "description": {
+        "replace-null-values": "Replace null values with a constant, zero, or the previous or next known value."
+      },
+      "is-applicable-description": "The Fill missing values transformation requires at least one null value in the data. No null values were found.",
+      "label-fields": "Fields",
+      "label-mode": "Mode",
+      "label-value": "Value",
+      "mode-next": "Next",
+      "mode-next-description": "Carry the next known value backward.",
+      "mode-previous": "Previous",
+      "mode-previous-description": "Carry the last known value forward.",
+      "mode-value": "Value",
+      "mode-value-description": "Replace missing values with the value below.",
+      "mode-zero": "Zero",
+      "mode-zero-description": "Replace missing values with 0 in numeric fields.",
+      "name": {
+        "fill-missing-values": "Fill missing values"
+      },
+      "placeholder-fields": "All fields",
+      "placeholder-value": "0",
+      "tooltip-fields": "Leave empty to fill all non-time fields."
+    },
     "filter-by-name-transformer-editor": {
       "description": {
         "remove-part-query-results-regex-pattern": "Remove parts of the query results using a regex pattern."
