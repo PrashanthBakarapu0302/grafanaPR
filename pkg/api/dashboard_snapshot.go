@@ -324,6 +324,7 @@ func (hs *HTTPServer) DeleteDashboardSnapshot(c *contextmodel.ReqContext) respon
 //
 // Responses:
 // 200: searchDashboardSnapshotsResponse
+// 400: badRequestError
 // 500: internalServerError
 func (hs *HTTPServer) SearchDashboardSnapshots(c *contextmodel.ReqContext) response.Response {
 	if !hs.Cfg.SnapshotEnabled {
@@ -338,9 +339,25 @@ func (hs *HTTPServer) SearchDashboardSnapshots(c *contextmodel.ReqContext) respo
 		limit = 1000
 	}
 
+	page := 1
+	if rawPage := c.Query("page"); rawPage != "" {
+		parsed, err := strconv.Atoi(rawPage)
+		if err != nil || parsed < 1 {
+			return response.Error(http.StatusBadRequest, "page must be an integer greater than or equal to 1", nil)
+		}
+		page = parsed
+	}
+
+	sort := c.Query("sort")
+	if !dashboardsnapshots.IsValidSnapshotSort(sort) {
+		return response.Error(http.StatusBadRequest, "sort must be one of: created-desc, created-asc, name-asc, name-desc, expires-asc", nil)
+	}
+
 	searchQuery := dashboardsnapshots.GetDashboardSnapshotsQuery{
 		Name:         query,
 		Limit:        limit,
+		Page:         page,
+		Sort:         sort,
 		OrgID:        c.GetOrgID(),
 		SignedInUser: c.SignedInUser,
 	}
@@ -357,6 +374,7 @@ func (hs *HTTPServer) SearchDashboardSnapshots(c *contextmodel.ReqContext) respo
 		if err != nil {
 			return response.Error(http.StatusInternalServerError, "Search failed", err)
 		}
+		c.Resp.Header().Set("X-Total-Count", strconv.FormatInt(searchQuery.Total, 10))
 	}
 
 	dto := make([]*dashboardsnapshots.DashboardSnapshotDTO, len(searchQueryResult))
@@ -390,10 +408,19 @@ type GetSnapshotsParams struct {
 	// Search Query
 	// in:query
 	Query string `json:"query"`
-	// Limit the number of returned results
+	// Limit the number of returned results (the page size)
 	// in:query
 	// default:1000
 	Limit int64 `json:"limit"`
+	// Page number, starting at 1
+	// in:query
+	// default:1
+	// minimum:1
+	Page int64 `json:"page"`
+	// Sort order of the results. When omitted, results are ordered by id ascending.
+	// in:query
+	// enum:created-desc,created-asc,name-asc,name-desc,expires-asc
+	Sort string `json:"sort"`
 }
 
 // swagger:parameters getDashboardSnapshot
@@ -431,6 +458,9 @@ type CreateSnapshotResponse struct {
 
 // swagger:response searchDashboardSnapshotsResponse
 type SearchDashboardSnapshotsResponse struct {
+	// The number of snapshots visible to the caller that match the query, before paging
+	// in:header
+	XTotalCount int64 `json:"X-Total-Count"`
 	// in:body
 	Body []*dashboardsnapshots.DashboardSnapshotDTO `json:"body"`
 }
