@@ -6,6 +6,7 @@ import { ensureColumnsTransformer } from './transformers/ensureColumns';
 import { filterFieldsTransformer, filterFramesTransformer } from './transformers/filter';
 import { filterFieldsByNameTransformer } from './transformers/filterByName';
 import { filterFramesByRefIdTransformer } from './transformers/filterByRefId';
+import { fillMissingValuesTransformer } from './transformers/fillMissingValues';
 import { filterByValueTransformer } from './transformers/filterByValue';
 import { formatStringTransformer } from './transformers/formatString';
 import { formatTimeTransformer } from './transformers/formatTime';
@@ -64,4 +65,5 @@ export const standardTransformers = {
   limitTransformer,
   groupToNestedTable,
   transposeTransformer,
+  fillMissingValuesTransformer,
 };
