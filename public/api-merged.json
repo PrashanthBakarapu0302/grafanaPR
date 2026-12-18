@@ -3335,14 +3335,39 @@
             "type": "integer",
             "format": "int64",
             "default": 1000,
-            "description": "Limit the number of returned results",
+            "description": "Limit the number of returned results (the page size)",
             "name": "limit",
+            "in": "query"
+          },
+          {
+            "minimum": 1,
+            "type": "integer",
+            "format": "int64",
+            "default": 1,
+            "description": "Page number, starting at 1",
+            "name": "page",
+            "in": "query"
+          },
+          {
+            "enum": [
+              "created-desc",
+              "created-asc",
+              "name-asc",
+              "name-desc",
+              "expires-asc"
+            ],
+            "type": "string",
+            "description": "Sort order of the results. When omitted, results are ordered by id ascending.",
+            "name": "sort",
             "in": "query"
           }
         ],
         "responses": {
           "200": {
             "$ref": "#/responses/searchDashboardSnapshotsResponse"
+          },
+          "400": {
+            "$ref": "#/responses/badRequestError"
           },
           "500": {
             "$ref": "#/responses/internalServerError"
@@ -25509,6 +25534,13 @@
         "type": "array",
         "items": {
           "$ref": "#/definitions/DashboardSnapshotDTO"
+        }
+      },
+      "headers": {
+        "X-Total-Count": {
+          "type": "integer",
+          "format": "int64",
+          "description": "The number of snapshots visible to the caller that match the query, before paging"
         }
       }
     },
